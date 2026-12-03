@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Whirlpool Expedition - Crude Prototype</title>
+<title>Whirlpool Expedition</title>
 
 <style>
     #inventory-bar {
@@ -197,6 +197,17 @@ void main()
     #prompt { bottom: 175px; left: 50%; transform: translateX(-50%); font-size: 15px; display: none; border-color: #c8a040; }
     #win { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; padding: 24px 36px; display: none; font-size: 18px; }
     #win h2 { margin-top: 0; }
+    /* quest / shop popup */
+    #popup { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 380px; padding: 20px 26px; display: none;
+             font-size: 16px; text-align: center; z-index: 60; border: 2px solid #c8a040; box-shadow: 0 0 30px rgba(200, 160, 64, 0.35); }
+    #popup h2 { margin: 0 0 10px 0; color: #ffd36b; letter-spacing: 0.08em; }
+    #popup .hint { font-size: 13px; opacity: 0.8; margin-bottom: 0; }
+    #popup .shop-item { display: flex; gap: 14px; align-items: center; text-align: left; font-size: 14px; }
+    #popup .shop-item img { width: 72px; height: 72px; object-fit: contain; background: rgba(255,255,255,0.08); border-radius: 8px; padding: 4px; }
+    #popup-buttons { margin-top: 14px; }
+    #popup-buttons button { background: #2c2470; color: #fff; border: 1px solid #6a5fd0; border-radius: 5px; padding: 7px 14px; margin: 0 4px; cursor: pointer; font-size: 14px; }
+    #popup-buttons button:hover:not(:disabled) { background: #3d33a0; }
+    #popup-buttons button:disabled { opacity: 0.4; cursor: not-allowed; }
 </style>
 </head>
 
@@ -214,9 +225,10 @@ void main()
     
 
     <div id="hud" class="panel">
-        <h1>Whirlpool Expedition <span>crude prototype</span></h1>
+        <h1>Whirlpool Expedition</h1>
         <div class="row"><div class="label">Objective</div><div id="objective"></div></div>
         <div class="row"><div class="label">Ship repair</div><div id="repair"></div></div>
+        <div class="row" id="quest-row" style="display:none"><div class="label">Side quest</div><div id="quest"></div></div>
         <div class="row"><div class="label">Inventory</div><div id="inventory"></div></div>
         <div class="row"><div class="label">Scanner</div><div id="scanner"></div></div>
     </div>
@@ -244,6 +256,11 @@ void main()
         <button id="btn-again">Play again</button>
     </div>
 
+    <div id="popup" class="panel">
+        <h2 id="popup-title"></h2>
+        <div id="popup-body"></div>
+        <div id="popup-buttons"></div>
+    </div>
     <div id = "fadingScreen"></div>
 
     <script type="module" src="main.js"></script>
