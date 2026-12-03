@@ -198,12 +198,20 @@ void main()
     #win { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; padding: 24px 36px; display: none; font-size: 18px; }
     #win h2 { margin-top: 0; }
     /* quest / shop popup */
-    #popup { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 380px; padding: 20px 26px; display: none;
+    #popup { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 430px; padding: 20px 26px; display: none;
              font-size: 16px; text-align: center; z-index: 60; border: 2px solid #c8a040; box-shadow: 0 0 30px rgba(200, 160, 64, 0.35); }
     #popup h2 { margin: 0 0 10px 0; color: #ffd36b; letter-spacing: 0.08em; }
     #popup .hint { font-size: 13px; opacity: 0.8; margin-bottom: 0; }
-    #popup .shop-item { display: flex; gap: 14px; align-items: center; text-align: left; font-size: 14px; }
-    #popup .shop-item img { width: 72px; height: 72px; object-fit: contain; background: rgba(255,255,255,0.08); border-radius: 8px; padding: 4px; }
+    #popup .shop-item { display: flex; gap: 12px; align-items: center; text-align: left; font-size: 14px; margin-bottom: 10px; }
+    #popup .shop-item img, #popup .shop-icon { width: 56px; height: 56px; flex: none; object-fit: contain; background: rgba(255,255,255,0.08); border-radius: 8px; padding: 4px; box-sizing: border-box; }
+    #popup .shop-icon { font-size: 34px; line-height: 48px; text-align: center; }
+    #popup .shop-text { flex: 1; }
+    #popup .shop-text span { opacity: 0.75; font-size: 12px; }
+    #popup .shop-btn button { background: #2c2470; color: #fff; border: 1px solid #6a5fd0; border-radius: 5px; padding: 6px 10px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+    #popup .shop-btn button:disabled { opacity: 0.45; cursor: not-allowed; }
+    /* inventory bar: clickable (equippable) and equipped items */
+    .inv-slot.clickable { cursor: pointer; }
+    .inv-slot.equipped { border-color: #ffd36b !important; box-shadow: 0 0 8px rgba(255, 211, 107, 0.6); }
     #popup-buttons { margin-top: 14px; }
     #popup-buttons button { background: #2c2470; color: #fff; border: 1px solid #6a5fd0; border-radius: 5px; padding: 7px 14px; margin: 0 4px; cursor: pointer; font-size: 14px; }
     #popup-buttons button:hover:not(:disabled) { background: #3d33a0; }
@@ -234,9 +242,10 @@ void main()
     </div>
 
     <div id="controls" class="panel">
-        <div class="keys">W/S: walk &nbsp; A/D: turn &nbsp; Space: jump &nbsp; E or click: interact &nbsp; P: camera &nbsp; R: reset &nbsp; mouse wheel: zoom</div>
+        <div class="keys">W/S: walk &nbsp; A/D: turn &nbsp; Space: jump &nbsp; E or click: interact &nbsp; P: camera &nbsp; V: front view &nbsp; Q: pickaxe &nbsp; H: hat/bow &nbsp; R: reset &nbsp; mouse wheel: zoom</div>
         <button id="btn-interact">Interact (E)</button>
         <button id="btn-camera">Camera: Ortho</button>
+        <button id="btn-view">View: Follow</button>
         <button id="btn-reset">Reset (R)</button>
         <label style="margin-left:8px; font-size:12px;">Zoom
             <input id="zoom-slider" type="range" min="3" max="14" step="0.5" value="6">
