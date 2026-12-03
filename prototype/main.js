@@ -7,6 +7,7 @@ import { Player } from './player.js';
 import { Camera } from './camera.js';
 import { PLANETS, createGame, updateGame, cameraTarget, drawWorld, scanParts, planetWorld } from './gameplay.js';
 import { initUI, updateUI, setCameraLabel, setZoomSlider } from './ui.js';
+import { mineLightPos, ORE_NEEDED, PET_NAME } from './quest.js';
 
 // ---- Custom texture images ----
 // Put image files in prototype/textures/ and set the path here (relative to index.html).
@@ -16,7 +17,7 @@ const TEXTURE_FILES = {
     planet2: 'textures/Planet_2_Rough.png',  // second planet (Kelpra)
     planet3: 'textures/PlanetC_Texture.png',
     planet2Pedestal: 'textures/PlanetB_Pedestal.png',
-    planet2Rocks: 'textures/planetB_rocks.png',
+    planet2Rocks: 'textures/PlanetB_rocks.png',   // exact case matters on GitHub Pages / Mac / Linux
     rock:   null,   // e.g. 'textures/rock.png'
     hull:   null,   // e.g. 'textures/hull.png'    (applied to each face of the ship's boxes)
     pipe1: 'textures/pipe1.png',
@@ -65,6 +66,7 @@ window.onload = function init() {
         ventBase: G.createMesh(gl, renderer, G.ventBaseData()),
         pyramid: G.createMesh(gl, renderer, G.pyramidData()),
         buildingPyramid: G.createMesh(gl, renderer, G.buildingPyramidData()),
+        crystal: G.createMesh(gl, renderer, G.crystalData()),          // Arterium ore (quest.js)
     };
     // Each texture uses the image from TEXTURE_FILES if one is set, otherwise the generated one.
     textures = {
@@ -85,6 +87,8 @@ window.onload = function init() {
         TempleWall: textureFor('TempleWall',   () => G.makeRockTexture(gl)),
         CastleWall: textureFor('CastleWall',   () => G.makeRockTexture(gl)),
         cloud: textureFor('cloud',   () => G.makeRockTexture(gl)),
+        mine: G.makeRockTexture(gl),                                     // mine floor (procedural)
+        shopSign: G.makeTextTexture(gl, 'ALIEN PETS'),                   // sign on the Planet 3 shop
 
     };
 
@@ -115,9 +119,17 @@ function syncInventoryToUI(game) {
     
     slots.forEach(slot => {slot.querySelector('.item-name').textContent = ''});
 
-    game.inventory.forEach((item, index) => {
+    // ship parts, plus side-quest items (pickaxe, Arterium ore, pet)
+    const names = game.inventory.map(item => item.name);
+    const q = game.quest;
+    if (q) {
+        if (q.pickaxe) names.push('Pickaxe');
+        if (q.ore > 0 || q.started) names.push(q.petBought ? `Arterium x${q.ore}` : `Arterium ${q.ore}/${ORE_NEEDED}`);
+        if (q.petBought) names.push(`Pet: ${PET_NAME}`);
+    }
+    names.forEach((name, index) => {
         if (index < slots.length) {
-            slots[index].querySelector('.item-name').textContent = item.name;
+            slots[index].querySelector('.item-name').textContent = name;
         }
     });
 }
@@ -240,13 +252,14 @@ function render(now) {
     time += dt;
 
     // ---------- update ----------
-    if (game.phase === 'explore') player.update(dt, keys, planetWorld(game, player.planet));
+    if (game.phase === 'explore' && !game.popupOpen) player.update(dt, keys, planetWorld(game, player.planet));
     updateGame(game, player, dt, input);
     input.interact = false;
     if (game.phase === 'cave') { //locking zoom for cave scene
         camera.zoom = 5; 
         camera.currentZoom = 5;
 }
+    if (game.snapCamera) { camera.snapNext = true; game.snapCamera = false; }   // after teleporting into/out of the mine
     camera.update(dt, cameraTarget(game, player));
 
     // ---------- draw ----------
@@ -256,12 +269,19 @@ function render(now) {
     renderer.setView(view);
     renderer.setProjection(camera.projectionMatrix(aspect));
 
-    // starfield: rotation-only view + perspective so it surrounds us like a skybox
-    const skyView = mat4();
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) skyView[i][j] = view[i][j];
-    gl.depthMask(false);
-    renderer.drawPoints(meshes.stars, skyView, perspective(60, aspect, 0.1, 200), 2.0 * (window.devicePixelRatio || 1), [0.9, 0.9, 1.0]);
-    gl.depthMask(true);
+    // inside the mine: dark cave background, no stars
+    const indoors = player.planet.interior && game.phase !== 'cave';
+    if (indoors) {
+        gl.clearColor(0.04, 0.02, 0.03, 1.0);
+    } else {
+        gl.clearColor(0.01, 0.0, 0.04, 1.0);
+        // starfield: rotation-only view + perspective so it surrounds us like a skybox
+        const skyView = mat4();
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) skyView[i][j] = view[i][j];
+        gl.depthMask(false);
+        renderer.drawPoints(meshes.stars, skyView, perspective(60, aspect, 0.1, 200), 2.0 * (window.devicePixelRatio || 1), [0.9, 0.9, 1.0]);
+        gl.depthMask(true);
+    }
 
     // the sun orbits both planets and is the point light
     const sunAngle = time * 0.1;
@@ -269,7 +289,9 @@ function render(now) {
     renderer.setLight(sunPos);
     renderer.draw(meshes.sphere, mult(translate(sunPos[0], sunPos[1], sunPos[2]), scale(4, 4, 4)), SUN);
 
-    if (game.doorLightPos) {
+    if (indoors) {
+        renderer.setLight2(mineLightPos(player), [1.0, 0.75, 0.5]);    // warm "headlamp" in the mine
+    } else if (game.doorLightPos) {
         renderer.setLight2(game.doorLightPos, [1.0, 1.0, 1.0]); 
     }
 
