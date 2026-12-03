@@ -7,6 +7,7 @@
 // Gravity always pulls along -up (toward the planet center).
 
 import { surfaceFrame, material } from './renderer.js';
+import { drawPickaxe } from './items.js';
 
 const SUIT   = material({ diffuse: [0.92, 0.92, 0.95], specular: [0.4, 0.4, 0.4], shininess: 30 });
 const ACCENT = material({ diffuse: [0.95, 0.55, 0.15] });
@@ -26,6 +27,8 @@ export class Player {
         this.swing = 0;                 // 0..1, how much the limbs swing
         this.visible = true;
         this.flightMatrix = null;       // when set, the player is drawn here instead (flying between planets)
+        this.tool = null;               // 'pickaxe' once found (drawn in the right hand)
+        this.toolSwing = 0;             // 1 -> 0 while swinging the pickaxe
         this.placeOn(planet, vec3(0, 1, 0), vec3(0, 0, 1));
     }
 
@@ -115,6 +118,9 @@ export class Player {
             this.standingOn = null;
         }
 
+        // pickaxe swing animation (quest.js sets toolSwing = 1)
+        this.toolSwing = Math.max(0, this.toolSwing - dt / 0.35);
+
         // ease limb swing in/out
         const target = (move !== 0 && this.onGround) ? 1 : 0;
         this.swing += (target - this.swing) * Math.min(1, dt * 10);
@@ -173,13 +179,28 @@ export class Player {
 
         // --- arms: pivot at shoulder, rotate, then hang the limb below the pivot ---
         // in the air the arms go up (-150 degrees around x)
+        // the right arm (side -1) holds the pickaxe: carried forward, or swinging down while mining
         for (const side of [1, -1]) {
+            const holding = this.tool && side === -1;
+            let angle = air ? -150 + 15 * side : limb * side;
+            if (holding && !air) angle = this.toolSwing > 0
+                ? -150 * Math.sin(Math.PI * (1 - this.toolSwing)) - 20     // raise up, then strike down
+                : -30 + 0.5 * limb * side;
             stack.push();
                 stack.mul(translate(0.33 * side, 0.25, 0));
-                stack.mul(rotateX(air ? -150 + 15 * side : limb * side));
+                stack.mul(rotateX(angle));
                 stack.mul(translate(0, -0.24, 0));
-                stack.mul(scale(0.14, 0.48, 0.14));
-                renderer.draw(meshes.cube, stack.top, SUIT);
+                stack.push();
+                    stack.mul(scale(0.14, 0.48, 0.14));
+                    renderer.draw(meshes.cube, stack.top, SUIT);
+                stack.pop();
+                if (holding) {                         // tool is a child of the hand
+                    stack.mul(translate(0, -0.22, 0.02));
+                    stack.mul(rotateX(90));            // handle points forward out of the fist
+                    stack.mul(translate(0, -0.18, 0));
+                    stack.mul(scale(0.85, 0.85, 0.85));
+                    drawPickaxe(renderer, meshes, stack);
+                }
             stack.pop();
         }
 
