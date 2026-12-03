@@ -7,7 +7,7 @@ import { Player } from './player.js';
 import { Camera } from './camera.js';
 import { PLANETS, createGame, updateGame, cameraTarget, drawWorld, scanParts, planetWorld } from './gameplay.js';
 import { initUI, updateUI, setCameraLabel, setViewLabel, setZoomSlider } from './ui.js';
-import { mineLightPos, ORE_NEEDED, PET_NAME, SHOP_ITEMS, togglePickaxe, toggleHeadwear, cycleHeadwear } from './quest.js';
+import { mineLightPos, ORE_NEEDED, PET_NAME, SHOP_ITEMS, togglePickaxe, toggleHeadwear, cycleHeadwear, petNametagPos } from './quest.js';
 
 // ---- Custom texture images ----
 // Put image files in prototype/textures/ and set the path here (relative to index.html).
@@ -115,6 +115,27 @@ window.onload = function init() {
 
     requestAnimationFrame(render);
 };
+
+// Minecraft-style nametag over the pet: project the point above its head to the screen
+// (projection * view * position, then divide by w) and place the HTML label there.
+function updatePetNametag(view, projection) {
+    const tag = document.getElementById('pet-nametag');
+    const pos = petNametagPos(game, player);
+    let visible = false;
+    if (pos) {
+        const clip = mult(projection, mult(view, vec4(pos[0], pos[1], pos[2], 1.0)));
+        if (clip[3] > 0) {
+            const x = clip[0] / clip[3], y = clip[1] / clip[3], z = clip[2] / clip[3];
+            if (Math.abs(x) < 1.1 && Math.abs(y) < 1.1 && Math.abs(z) < 1) {
+                tag.style.left = ((x * 0.5 + 0.5) * canvas.clientWidth) + 'px';
+                tag.style.top = ((1 - (y * 0.5 + 0.5)) * canvas.clientHeight) + 'px';
+                visible = true;
+            }
+        }
+    }
+    tag.textContent = PET_NAME;
+    tag.style.display = visible ? 'block' : 'none';
+}
 
 function syncInventoryToUI(game) {
     const slots = document.querySelectorAll('.inv-slot');
@@ -318,6 +339,7 @@ function render(now) {
 
     updateUI(game, scanParts(game, player), player.planet.name);
 
-    syncInventoryToUI(game); 
+    syncInventoryToUI(game);
+    updatePetNametag(view, camera.projectionMatrix(aspect)); 
     requestAnimationFrame(render);
 }

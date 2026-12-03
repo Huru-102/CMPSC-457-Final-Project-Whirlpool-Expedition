@@ -72,7 +72,6 @@ export function drawOreNode(renderer, meshes, stack, time, s = 1, seed = 0) {
 export function drawPet(renderer, meshes, stack, time, squash = 0) {
     const GREEN  = material({ diffuse: [0.33, 0.78, 0.22], specular: [0.6, 0.7, 0.5], shininess: 40, emissive: [0.03, 0.08, 0.02] });
     const DARK   = material({ diffuse: [0.18, 0.5, 0.15], specular: [0.3, 0.3, 0.3] });
-    const SHINE  = material({ diffuse: [0.8, 1.0, 0.7], emissive: [0.35, 0.5, 0.3] });
     const WHITE  = material({ diffuse: [1, 1, 1], emissive: [0.25, 0.25, 0.25], specular: [1, 1, 1], shininess: 80 });
     const RING   = material({ diffuse: [0.1, 0.14, 0.16], specular: [0.6, 0.6, 0.6], shininess: 50 });
 
@@ -88,7 +87,6 @@ export function drawPet(renderer, meshes, stack, time, squash = 0) {
             const a = (i / 6) * 2 * Math.PI + 0.3;
             part(renderer, stack, meshes.sphere, DARK, 0.27 * Math.cos(a), 0.06, 0.25 * Math.sin(a), 0.1, 0.07, 0.1);
         }
-        part(renderer, stack, meshes.sphere, SHINE, -0.12, 0.52, 0.15, 0.05, 0.07, 0.03);   // highlight
 
         // eye: dark ring -> white -> pupil -> glint (each a child of the eye socket)
         stack.push();

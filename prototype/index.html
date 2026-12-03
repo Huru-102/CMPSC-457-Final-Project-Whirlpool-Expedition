@@ -197,6 +197,11 @@ void main()
     #prompt { bottom: 175px; left: 50%; transform: translateX(-50%); font-size: 15px; display: none; border-color: #c8a040; }
     #win { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; padding: 24px 36px; display: none; font-size: 18px; }
     #win h2 { margin-top: 0; }
+    /* Minecraft-style nametag floating above the pet (positioned every frame by main.js) */
+    #pet-nametag { position: absolute; display: none; transform: translate(-50%, -100%); pointer-events: none;
+                   background: rgba(0, 0, 0, 0.45); color: #fff; padding: 2px 7px 1px;
+                   font: bold 15px 'Courier New', monospace; letter-spacing: 0.5px; text-shadow: 2px 2px 0 #3f3f3f;
+                   white-space: nowrap; z-index: 5; }
     /* quest / shop popup */
     #popup { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 430px; padding: 20px 26px; display: none;
              font-size: 16px; text-align: center; z-index: 60; border: 2px solid #c8a040; box-shadow: 0 0 30px rgba(200, 160, 64, 0.35); }
@@ -265,6 +270,7 @@ void main()
         <button id="btn-again">Play again</button>
     </div>
 
+    <div id="pet-nametag"></div>
     <div id="popup" class="panel">
         <h2 id="popup-title"></h2>
         <div id="popup-body"></div>

@@ -450,6 +450,16 @@ export function drawQuest(renderer, meshes, textures, stack, game, time) {
     }
 }
 
+// Where the pet's nametag should float (world position), or null when the pet isn't visible.
+// main.js projects this point to the screen every frame and moves the HTML label there.
+export function petNametagPos(game, player) {
+    const pet = game.pet;
+    if (!pet || pet.planet !== player.planet) return null;
+    if (game.phase !== 'explore' && game.phase !== 'geyser') return null;   // hidden while flying / teleporting / in the cave puzzle
+    const hop = 0.3 * Math.abs(Math.sin(pet.hop));
+    return add(pet.planet.center, mult(pet.planet.radius + hop + 0.92, pet.up));   // just above the sprout
+}
+
 // light near the player while in the mine (a "headlamp"), used by main.js
 export function mineLightPos(player) {
     return add(player.position, mult(2.5, player.up));
