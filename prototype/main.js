@@ -6,8 +6,8 @@ import * as G from './geometry.js';
 import { Player } from './player.js';
 import { Camera } from './camera.js';
 import { PLANETS, createGame, updateGame, cameraTarget, drawWorld, scanParts, planetWorld } from './gameplay.js';
-import { initUI, updateUI, setCameraLabel, setZoomSlider } from './ui.js';
-import { mineLightPos, ORE_NEEDED, PET_NAME } from './quest.js';
+import { initUI, updateUI, setCameraLabel, setViewLabel, setZoomSlider } from './ui.js';
+import { mineLightPos, ORE_NEEDED, PET_NAME, SHOP_ITEMS, togglePickaxe, toggleHeadwear, cycleHeadwear } from './quest.js';
 
 // ---- Custom texture images ----
 // Put image files in prototype/textures/ and set the path here (relative to index.html).
@@ -67,6 +67,7 @@ window.onload = function init() {
         pyramid: G.createMesh(gl, renderer, G.pyramidData()),
         buildingPyramid: G.createMesh(gl, renderer, G.buildingPyramidData()),
         crystal: G.createMesh(gl, renderer, G.crystalData()),          // Arterium ore (quest.js)
+        cylinder: G.createMesh(gl, renderer, G.frustumData(1.0)),      // open cylinder (top hat)
     };
     // Each texture uses the image from TEXTURE_FILES if one is set, otherwise the generated one.
     textures = {
@@ -99,6 +100,7 @@ window.onload = function init() {
     initUI({
         onInteract: () => { input.interact = true; },
         onToggleCamera: toggleCamera,
+        onToggleView: toggleView,
         onReset: resetGame,
         onZoom: (z) => { camera.zoom = z; },
     });
@@ -119,24 +121,36 @@ function syncInventoryToUI(game) {
     
     slots.forEach(slot => {slot.querySelector('.item-name').textContent = ''});
 
-    // ship parts, plus side-quest items (pickaxe, Arterium ore, pet)
-    const names = game.inventory.map(item => item.name);
+    // ship parts, plus side-quest items (pickaxe, Arterium ore, pet, hat, bow).
+    // Equippable items can be clicked to equip / unequip; equipped ones get a gold outline.
+    const entries = game.inventory.map(item => ({ name: item.name }));
     const q = game.quest;
     if (q) {
-        if (q.pickaxe) names.push('Pickaxe');
-        if (q.ore > 0 || q.started) names.push(q.petBought ? `Arterium x${q.ore}` : `Arterium ${q.ore}/${ORE_NEEDED}`);
-        if (q.petBought) names.push(`Pet: ${PET_NAME}`);
-    }
-    names.forEach((name, index) => {
-        if (index < slots.length) {
-            slots[index].querySelector('.item-name').textContent = name;
+        if (q.pickaxe) entries.push({ name: 'Pickaxe', equipped: q.pickaxeEquipped, onClick: () => togglePickaxe(game, player) });
+        if (q.ore > 0 || q.started) entries.push({ name: q.petBought ? `Arterium x${q.ore}` : `Arterium ${q.ore}/${ORE_NEEDED}` });
+        if (q.petBought) entries.push({ name: `Pet: ${PET_NAME}` });
+        for (const [id, it] of Object.entries(SHOP_ITEMS)) {
+            if (q.owned[id]) entries.push({ name: it.name, equipped: q.headwear === id, onClick: () => toggleHeadwear(game, player, id) });
         }
+    }
+    slots.forEach((slot, index) => {
+        const e = entries[index];
+        if (e) slot.querySelector('.item-name').textContent = e.name;
+        slot.classList.toggle('equipped', !!(e && e.equipped));
+        slot.classList.toggle('clickable', !!(e && e.onClick));
+        slot.onclick = (e && e.onClick) ? (ev) => { ev.stopPropagation(); e.onClick(); } : null;
     });
 }
 function resetGame() {
     game = createGame();
     player = new Player(PLANETS[0]);
     camera.snapNext = true;
+}
+
+// V: switch between the normal follow camera and the 2nd-person front camera
+function toggleView() {
+    camera.view = camera.view === 'front' ? 'follow' : 'front';
+    setViewLabel(camera.view);
 }
 
 function toggleCamera() {
@@ -151,6 +165,9 @@ function setupInput() {
         if (!e.repeat) {
             if (k === 'e') input.interact = true;
             if (k === 'p') toggleCamera();
+            if (k === 'v') toggleView();
+            if (k === 'q' && !game.popupOpen) togglePickaxe(game, player);     // put away / take out the pickaxe
+            if (k === 'h' && !game.popupOpen) cycleHeadwear(game, player);     // hat -> bow -> nothing
             if (k === 'r') resetGame();
         }
         keys[k] = true;
