@@ -7,7 +7,7 @@
 // Gravity always pulls along -up (toward the planet center).
 
 import { surfaceFrame, material } from './renderer.js';
-import { drawPickaxe } from './items.js';
+import { drawPickaxe, drawTopHat, drawBow } from './items.js';
 
 const SUIT   = material({ diffuse: [0.92, 0.92, 0.95], specular: [0.4, 0.4, 0.4], shininess: 30 });
 const ACCENT = material({ diffuse: [0.95, 0.55, 0.15] });
@@ -29,6 +29,7 @@ export class Player {
         this.flightMatrix = null;       // when set, the player is drawn here instead (flying between planets)
         this.tool = null;               // 'pickaxe' once found (drawn in the right hand)
         this.toolSwing = 0;             // 1 -> 0 while swinging the pickaxe
+        this.headwear = null;           // 'hat' | 'bow' | null (bought at the shop on Planet 3)
         this.placeOn(planet, vec3(0, 1, 0), vec3(0, 0, 1));
     }
 
@@ -165,6 +166,9 @@ export class Player {
                 stack.mul(scale(0.24, 0.24, 0.24));
                 renderer.draw(meshes.sphere, stack.top, SUIT);
             stack.pop();
+            // hat / bow: a child of the head, so it follows the head
+            if (this.headwear === 'hat') drawTopHat(renderer, meshes, stack);
+            if (this.headwear === 'bow') drawBow(renderer, meshes, stack);
             stack.mul(translate(0, 0.02, 0.17));
             stack.mul(scale(0.3, 0.14, 0.12));
             renderer.draw(meshes.cube, stack.top, VISOR);

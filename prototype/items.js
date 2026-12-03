@@ -112,6 +112,42 @@ export function drawPet(renderer, meshes, stack, time, squash = 0) {
     stack.pop();
 }
 
+// ---------------- headwear (bought at the shop, worn on the helmet) ----------------
+// Drawn in the HEAD's frame (origin = center of the helmet, helmet radius 0.24).
+export function drawTopHat(renderer, meshes, stack) {
+    const HAT  = material({ diffuse: [0.08, 0.07, 0.1], specular: [0.5, 0.5, 0.6], shininess: 40 });
+    const BAND = material({ diffuse: [1.0, 0.45, 0.65], emissive: [0.15, 0.05, 0.08] });
+    stack.push();
+        stack.mul(translate(0.02, 0.19, 0));
+        stack.mul(rotateZ(-10));                                                      // jaunty tilt
+        part(renderer, stack, meshes.sphere,   HAT,  0, 0.01, 0, 0.25, 0.02, 0.25);   // brim
+        part(renderer, stack, meshes.cylinder, HAT,  0, 0.01, 0, 0.15, 0.22, 0.15);   // crown
+        part(renderer, stack, meshes.sphere,   HAT,  0, 0.23, 0, 0.15, 0.015, 0.15);  // top
+        part(renderer, stack, meshes.cylinder, BAND, 0, 0.03, 0, 0.155, 0.05, 0.155); // band
+    stack.pop();
+}
+
+export function drawBow(renderer, meshes, stack) {
+    const BOW = material({ diffuse: [1.0, 0.3, 0.55], specular: [0.6, 0.6, 0.6], shininess: 50, emissive: [0.12, 0.03, 0.06] });
+    stack.push();
+        stack.mul(translate(0.12, 0.19, 0.03));                                       // top-right of the helmet
+        stack.mul(rotateZ(-30));
+        for (const side of [1, -1]) {                                                 // two loops
+            stack.push();
+                stack.mul(translate(0.075 * side, 0, 0));
+                stack.mul(rotateZ(18 * side));
+                part(renderer, stack, meshes.sphere, BOW, 0, 0, 0, 0.08, 0.055, 0.03);
+            stack.pop();
+            stack.push();                                                             // two little tails
+                stack.mul(translate(0.03 * side, -0.05, 0));
+                stack.mul(rotateZ(25 * side));
+                part(renderer, stack, meshes.cube, BOW, 0, -0.03, 0, 0.035, 0.07, 0.02);
+            stack.pop();
+        }
+        part(renderer, stack, meshes.sphere, BOW, 0, 0, 0.005, 0.035, 0.035, 0.035);  // knot
+    stack.pop();
+}
+
 // ---------------- pet shop (Planet 3) ----------------
 // Front (door) faces +z. About 2.4 wide, 2.4 tall.
 export function drawShop(renderer, meshes, textures, stack, time) {
