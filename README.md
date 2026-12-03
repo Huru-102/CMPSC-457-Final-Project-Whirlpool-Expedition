@@ -108,4 +108,4 @@ How it works:
 AI USAGE
 -----------------
 AI was used in the creation of the readme as well as comments.
-Dec 3: the side quest code (`quest.js`, `items.js`, and the hooks for it in `gameplay.js`, `main.js`, `player.js`, `geometry.js`, `ui.js`, `index.html`) and the cloud platforms were generated with Claude (Anthropic) and reviewed by us.
+
