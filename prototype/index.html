@@ -203,15 +203,24 @@ void main()
 <body>
     <canvas id="gl-canvas"></canvas>
 
-<div id="inventory-bar">
-    <div class="inv-slot" data-slot="0"><span class="item-name"></span></div>
-    <div class="inv-slot" data-slot="1"><span class="item-name"></span></div>
-    <div class="inv-slot" data-slot="2"><span class="item-name"></span></div>
-    <div class="inv-slot" data-slot="3"><span class="item-name"></span></div>
-    <div class="inv-slot" data-slot="4"><span class="item-name"></span></div>
-    <div class="inv-slot" data-slot="5"><span class="item-name"></span></div>
-</div>
-    
+    <div id="inventory-bar">
+        <div class="inv-slot" data-slot="0"><span class="item-name"></span></div>
+        <div class="inv-slot" data-slot="1"><span class="item-name"></span></div>
+        <div class="inv-slot" data-slot="2"><span class="item-name"></span></div>
+        <div class="inv-slot" data-slot="3"><span class="item-name"></span></div>
+        <div class="inv-slot" data-slot="4"><span class="item-name"></span></div>
+        <div class="inv-slot" data-slot="5"><span class="item-name"></span></div>
+    </div>
+        
+
+    <div id="runTime"
+    style="position:fixed; 
+    top:20px; right:20px;
+    background:rgba(0,0,0,0.65); 
+    color:#fff; padding:8px 12px; border-radius:6px; 
+    font-family:monospace; font-size:20px; pointer-events:none; 
+    z-index:900;"> 0.0s</div>
+
 
     <div id="hud" class="panel">
         <h1>Whirlpool Expedition <span>crude prototype</span></h1>

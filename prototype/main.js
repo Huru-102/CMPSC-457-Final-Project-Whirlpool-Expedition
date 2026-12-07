@@ -204,7 +204,9 @@ function setupInput() {
     
 // fixed canvas to window zoom error - n
     window.addEventListener('wheel', (e) => {
-        if (game.phase === "cave"){ return;        }
+        if (game.phase === "cave"){
+            alert("Cannot zoom while in cave"); 
+            return;        }
         e.preventDefault();
         camera.zoom = Math.min(14, Math.max(3, camera.zoom + Math.sign(e.deltaY) * 0.5));
         setZoomSlider(camera.zoom);
@@ -214,7 +216,7 @@ function setupInput() {
     document.getElementById('btn-again').addEventListener('click', () => {
         resetGame();
         document.getElementById('win').style.display = 'none';
-});
+});  
     
 }
 
@@ -235,6 +237,7 @@ function planetMaterial(p) {
 const SUN = material({ diffuse: [0, 0, 0], ambient: [0, 0, 0], specular: [0, 0, 0], emissive: [1.0, 0.85, 0.4] });
 
 function render(now) {
+    const RUNTIME = document.getElementById('runTime');
     const dt = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
     time += dt;
@@ -247,6 +250,9 @@ function render(now) {
         camera.zoom = 5; 
         camera.currentZoom = 5;
 }
+    if (RUNTIME && game) {
+        RUNTIME.textContent = `Time elapsed: ${(game.totalTime ?? 0).toFixed(1)}s`;
+    }
     camera.update(dt, cameraTarget(game, player));
 
     // ---------- draw ----------

@@ -238,6 +238,7 @@ export function createGame() {
         puffTimer: 0,
         bestStep: -1,              // highest parkour step reached (for messages)
         escapeTime: 0,
+        totalTime: 0, // added for stopwatch total time taken to escape
         shipLift: 0,
         shipVel: 0,
         nearShip: false,
@@ -371,7 +372,7 @@ function cavePhase(game, player, dt, input) {
     game.pathPuzzle.tileIndices = game.pathPuzzle.tileIndices || [];
 
 
-    const winPuz = [
+    const winPuz1 = [
         2, 4, 4, 4,
         6, 4, 5, -1,
         5, -1, 3, -1,
@@ -383,23 +384,48 @@ function cavePhase(game, player, dt, input) {
         4, 5, 3, -1,
         -1, 6, 1, -1
     ];
-
-    let correctTiles = 0;
+     const winPuz3 = [
+        -1, -1, -1, 2,
+        -1, -1, 2, 1,
+        5, -1, 3, -1,
+        6, 4, 1, -1
+    ];
+     const winPuz4 = [
+        -1, -1, -1, 2,
+        -1, -1, 2, 1,
+        4, 5, 3, -1,
+        -1, 6, 1, -1
+    ];
     
+    
+    let puzChose1 = 0;
+    let puzChose2 = 0;
+    let puzChose3 = 0;
+    let puzChose4 = 0;
+    let isSolved = false;
 
     for (let i = 0; i < 16; i++) {
         const current = game.pathPuzzle.tileIndices[i] ?? 0;
         const currentPNG = puzzleTextureNumbers[i][current];
 
-        if (winPuz[i] === -1 | winPuz2[i] === -1|| currentPNG === winPuz2[i] || currentPNG === winPuz[i]) {
-            correctTiles++;
+        if (winPuz1[i] === -1 || currentPNG === winPuz1[i]) {
+            puzChose1++;
+        }
+        if (winPuz2[i] === -1 || currentPNG === winPuz2[i]) {
+            puzChose2++;
+        }
+        if (winPuz3[i] === -1 || currentPNG === winPuz3[i]) {
+            puzChose3++;
+        }
+        if (winPuz4[i] === -1 || currentPNG === winPuz4[i]) {
+            puzChose4++;
         }
     }
 
+    if (puzChose1 === 16 || puzChose2 === 16 || puzChose3 === 16 || puzChose4 === 16)
+        isSolved = true;
 
-
-
-    if (correctTiles === 16 && game.puzStatus  !== true) {
+    if (isSolved && game.puzStatus  !== true) {
         game.puzStatus = true;
         say(game, "Puzzle Completed! Exiting Cave...");
 
@@ -445,6 +471,7 @@ export function updateGame(game, player, dt, input) {
         geyserPuff(game, B, VENT_DIR, 0.1, 2.0);
     }
 
+    if (game.phase !== "won") game.totalTime += dt; // while game still going time being tracked
     if (game.phase === 'explore') {
         const planet = player.planet;
         const pPos = player.position;
@@ -456,7 +483,7 @@ export function updateGame(game, player, dt, input) {
             if (game.nearCave){
 
                 game.phase = "cave";
-                say(game, 'You entered a cave! Solve the puzzle.', 4);
+                say(game, 'You entered a cave! Solve the puzzle to get a fuel cell!', 4);
                 fade.style.opacity = 1;
 
                 setTimeout(function() {
@@ -469,6 +496,7 @@ export function updateGame(game, player, dt, input) {
         }
         else if (game.puzStatus === true) {
             game.obstacles[0].push({dir: CAVE1Entrance.dir, radius: CAVE1Entrance.baseR * .8, topRadius: CAVE1Entrance.baseR, height: CAVE1Entrance.height});
+            if (game.nearCave) say(game, "Puzzle completed. Cannot re-enter cave.", 2);
 
                 }
 
@@ -598,6 +626,7 @@ export function updateGame(game, player, dt, input) {
         }
         if (game.phase === 'escaping' && game.escapeTime > 5) {
             liftOFFAudio.play();
+            say(game, `Escaped in ${game.totalTime.toFixed(1)}s!`, 10);
             game.phase = 'won';
         }
 
