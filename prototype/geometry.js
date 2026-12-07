@@ -286,6 +286,24 @@ export function starData(points = 5, outer = 0.5, inner = 0.22, rimZ = 0.08, tip
     return flatShaded(tris);
 }
 
+// ---------- Crystal (stretched octahedron) for Arterium ore ----------
+// Unit-ish size: radius 1 at the middle, tip at y = 1, flat bottom at y = 0.
+export function crystalData() {
+    const tip = [0, 1, 0], base = [0, 0, 0];
+    const ring = [];
+    for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * 2 * Math.PI;
+        ring.push([Math.cos(a), 0.35, Math.sin(a)]);
+    }
+    const tris = [];
+    for (let i = 0; i < 6; i++) {
+        const p = ring[i], q = ring[(i + 1) % 6];
+        tris.push([tip, q, p]);          // upper faces (CCW from outside)
+        tris.push([base, p, q]);         // lower faces
+    }
+    return flatShaded(tris);
+}
+
 // Computes one normal per triangle (faceted look).
 function flatShaded(tris) {
     const positions = [], normals = [], texCoords = [];
@@ -373,6 +391,30 @@ export function loadImageTexture(gl, url, fallback) {
     };
     img.onerror = () => console.warn(`Could not load texture "${url}", keeping the placeholder. Check the path, and make sure you're using a local server.`);
     img.src = url;
+    return tex;
+}
+
+// ---------- Text texture (e.g. the shop sign) ----------
+// Draws text on a 2D canvas and uploads the canvas as a WebGL texture.
+export function makeTextTexture(gl, text, w = 512, h = 128) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2a1650'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#ff7ab0'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#ffe9a8';
+    ctx.font = 'bold 64px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2 + 4);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return tex;
 }
 

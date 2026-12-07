@@ -12,9 +12,14 @@ function setText(id, html) {
 export function initUI(handlers) {
     $('btn-interact').onclick = () => { handlers.onInteract(); $('btn-interact').blur(); };
     $('btn-camera').onclick = () => { handlers.onToggleCamera(); $('btn-camera').blur(); };
+    $('btn-view').onclick = () => { handlers.onToggleView(); $('btn-view').blur(); };
     $('btn-reset').onclick = () => { handlers.onReset(); $('btn-reset').blur(); };
     $('btn-again').onclick = () => handlers.onReset();
     $('zoom-slider').oninput = (e) => handlers.onZoom(parseFloat(e.target.value));
+}
+
+export function setViewLabel(view) {
+    $('btn-view').textContent = 'View: ' + (view === 'front' ? 'Front' : 'Follow');
 }
 
 export function setCameraLabel(useOrtho) {
@@ -22,6 +27,25 @@ export function setCameraLabel(useOrtho) {
 }
 
 export function setZoomSlider(z) { $('zoom-slider').value = z; }
+
+// ---- popup (quest / shop). buttons = [{ label, onClick, disabled }] ----
+export function showPopup(title, html, buttons) {
+    $('popup-title').innerHTML = title;
+    $('popup-body').innerHTML = html;
+    const box = $('popup-buttons');
+    box.innerHTML = '';
+    for (const b of buttons) {
+        const el = document.createElement('button');
+        el.textContent = b.label;
+        el.disabled = !!b.disabled;
+        el.onclick = (e) => { e.stopPropagation(); b.onClick(); };
+        // a button with `slot` goes inside the popup body (e.g. one per shop row); others go at the bottom
+        const target = b.slot ? document.getElementById(b.slot) : null;
+        (target || box).appendChild(el);
+    }
+    $('popup').style.display = 'block';
+}
+export function hidePopup() { $('popup').style.display = 'none'; }
 
 // scan = { dist, elsewhere } from gameplay.scanParts; planetName = planet the player is on
 export function updateUI(game, scan, planetName) {
@@ -32,6 +56,7 @@ export function updateUI(game, scan, planetName) {
     if (game.phase === 'won') objective = 'Escaped!';
     else if (game.phase === 'escaping') objective = 'Escaping the planet...';
     else if (game.phase === 'geyser' || game.phase === 'flight') objective = 'Hold on tight!';
+    else if (planetName === 'Arterium Mine') objective = 'Mine the glowing Arterium crystals with <b>E</b>. Step on the glowing pad to leave.';
     else if (game.installed === total) objective = 'Ship repaired. Go to the ship and press <b>E</b> to launch!';
     else if (planetName !== 'Planet 1' && allCollected) objective = 'Step into the glowing <b>steam vent</b> to fly back to the ship.';
     else if (planetName === 'Planet 1' && !isFinite(scan.dist) && scan.elsewhere)
@@ -45,6 +70,20 @@ export function updateUI(game, scan, planetName) {
     setText('repair', game.parts.map(p =>
         `<span style="color:rgb(${p.color.map(c => Math.round(c * 255)).join(',')})">${p.installed ? '&#9632;' : '&#9633;'}</span> ${p.name}`
     ).join('<br>') + `<br><small>${game.installed}/${total} installed</small>`);
+
+    // side quest row (hidden until the quest starts)
+    const q = game.quest;
+    if (q && (q.started || q.pickaxe)) {
+        $('quest-row').style.display = 'block';
+        let qt;
+        if (q.petBought) qt = 'Done! Your alien pet is following you.';
+        else if (!q.started) qt = 'You found a pickaxe. Maybe there is something to mine nearby...';
+        else if (q.ore < 10) qt = `Mine Arterium ore in the cave on Planet 2: <b>${q.ore}/10</b>` + (q.pickaxe ? '' : '<br>Find the <b>pickaxe</b> on Planet 2 first!');
+        else qt = 'Take your <b>10 Arterium</b> to the shop on <b>Planet 3</b>.';
+        setText('quest', qt);
+    } else {
+        $('quest-row').style.display = 'none';
+    }
 
     setText('inventory', game.inventory.length ? game.inventory.map(p => p.name).join(', ') : '<i>empty</i>');
 
@@ -60,7 +99,9 @@ export function updateUI(game, scan, planetName) {
 
     const prompt = $('prompt');
     let t = null;
-    if (game.phase === 'explore' && game.nearShip) {
+    if (game.phase === 'explore' && game.prompt) {
+        t = game.prompt;                      // quest prompts (quest.js)
+    } else if (game.phase === 'explore' && game.nearShip) {
         if (game.inventory.length) t = 'Press <b>E</b> to install parts';
         else if (game.installed === total) t = 'Press <b>E</b> to launch!';
         else t = 'Crashed ship';

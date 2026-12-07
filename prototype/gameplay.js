@@ -3,13 +3,18 @@
 // the volcano parkour climb + geyser launch to the second planet, and the repair + escape sequence.
 
 import { surfaceFrame, frameAt, tangentFor, material } from './renderer.js';
+import { setupQuest, updateQuest, drawQuest, closePopup, QUEST_KEEPOUT_B } from './quest.js';
+import { drawCloud } from './items.js';
 
 // ---------------- planets ----------------
 export const PLANETS = [
     // texRotX: rotates the planet mesh so the texture's pole "pinch" isn't where the player walks first
     { id: 0, name: 'Planet 1', center: vec3(0, 0, 0),     radius: 6.0, texture: 'planet',  tint: [0.75, 0.62, 0.8], texScale: [6, 3],   texRotX: 90 },
     { id: 1, name: 'Planet 2',  center: vec3(26, 7, -14),  radius: 4.5, texture: 'planet2', tint: [0.45, 0.8, 0.72], texScale: [5, 2.5], texRotX: 0 },
-    { id: 2, name: 'Planet 3',  center: vec3(-12, 30, -122),  radius: 7.5, texture: 'planet3', tint: [0.95, 0.5, 0.62], texScale: [5, 2.5], texRotX: 45 }
+    { id: 2, name: 'Planet 3',  center: vec3(-12, 30, -122),  radius: 7.5, texture: 'planet3', tint: [0.95, 0.5, 0.62], texScale: [5, 2.5], texRotX: 45 },
+    // The Arterium Mine (cave interior, see quest.js): a huge, far-away sphere so its floor is almost flat
+    // and the normal walking code works inside it. `interior` = no starfield, cave lighting (main.js).
+    { id: 3, name: 'Arterium Mine', center: vec3(0, -500, 0), radius: 40, texture: 'mine', tint: [0.36, 0.27, 0.28], texScale: [40, 20], texRotX: 90, interior: true },
 ];
 const A = PLANETS[0], B = PLANETS[1], C = PLANETS[2];
 const dirOf = (x, y, z) => normalize(vec3(x, y, z));
@@ -209,12 +214,13 @@ export function createGame() {
     ];
     const keepB = [
         { dir: B_LANDING, dist: 2 }, { dir: VENT_DIR, dist: 2 },
+        ...QUEST_KEEPOUT_B,                       // cave + pickaxe (quest.js)
         ...parts.filter(p => p.planet === 1).map(p => ({ dir: p.dir, dist: 2 })),
     ];
     const rocks = [...makeRocks(A, 14, keepA, 457), ...makeRocks(B, 9, keepB, 458)];
 
     // obstacles: upright shapes with a bottom radius, top radius and height
-    const obstacles = [[], [], []]; //These obstacles are actually about creating the collision for the things you've draw. -H
+    const obstacles = [[], [], [], []]; //These obstacles are actually about creating the collision for the things you've draw. -H
                                 //second note. I made these have top collision now. They didn't before, and I didn't know why. 
                                 //THIRD AND MOST IMPORTANTLY. Each index represents a planet. 0 is A. 1 is B
     obstacles[0].push({ dir: SHIP_DIR, radius: 1.3, topRadius: 1.3, height: 1.4 });
@@ -227,7 +233,7 @@ export function createGame() {
 
     for (const r of rocks) obstacles[r.planet].push({ dir: r.dir, radius: r.size, topRadius: r.size * 0.6, height: r.size * 0.9 });
 
-    return {
+    const game = {
         parts, rocks, platforms, obstacles,
         inventory: [],
         installed: 0,
@@ -247,6 +253,8 @@ export function createGame() {
         message: 'Your ship crashed! Find 3 missing parts (glowing stars) and bring them back.',
         messageTime: 5,
     };
+    setupQuest(game, PLANETS);      // pickaxe, mine, shop, pet (quest.js)
+    return game;
 }
 
 // obstacles + platforms for the planet the player is on
@@ -459,6 +467,11 @@ collectAudio.volume = 0.8;
 
 // ---------------- main update ----------------
 export function updateGame(game, player, dt, input) {
+    // a popup (quest / shop) pauses the game; E closes it
+    if (game.popupOpen) {
+        if (input.interact) closePopup(game);
+        return;
+    }
     game.messageTime = Math.max(0, game.messageTime - dt);
     updatePuffs(game, dt);
 
@@ -469,6 +482,10 @@ export function updateGame(game, player, dt, input) {
         game.puffTimer = 0.25;
         geyserPuff(game, A, VOLCANO.dir, VOLCANO.height + 0.3, 2.5);
         geyserPuff(game, B, VENT_DIR, 0.1, 2.0);
+        // smoke drifting off a random cloud step on the volcano
+        const steps = game.platforms.filter(p => p.kind === 'step');
+        const s = steps[Math.floor(Math.random() * steps.length)];
+        if (s) geyserPuff(game, A, s.dir, s.top - 0.1, 0.5);
     }
 
     if (game.phase !== "won") game.totalTime += dt; // while game still going time being tracked
@@ -476,7 +493,7 @@ export function updateGame(game, player, dt, input) {
         const planet = player.planet;
         const pPos = player.position;
         if (standardMusic.paused) {
-            standardMusic.play();
+            standardMusic.play().catch(() => {});   // browsers block audio until the first click/key press
         }
 
         if (game.puzStatus!== true) {
@@ -558,7 +575,10 @@ export function updateGame(game, player, dt, input) {
             say(game, 'The geyser is rumbling...', 2);
         }
 
-        if (input.interact) {
+        // side quest: pickaxe, mine, shop, pet (may use up the E press)
+        updateQuest(game, player, dt, input);
+
+        if (input.interact && game.phase === 'explore') {
             if (!game.nearShip) {
                 say(game, planet === A ? 'Nothing to interact with here. Head back to the ship.'
                                        : 'Nothing to interact with here. Find the steam vent to fly back.');
@@ -612,6 +632,9 @@ export function updateGame(game, player, dt, input) {
      
 
     }
+        else if (game.phase === 'questTransition') {
+            // fading in/out of the mine (quest.js)
+        }
         else if (game.phase === 'templeTransition') {
             //This needs to stay empty, else the transition might impact the final sequence.
             // Add other fade to black stuff here if there's an issue.
@@ -661,6 +684,7 @@ export function cameraTarget(game, player) {
     const parkour = game.nearVolcano || player.h > 0.3 || game.phase === 'geyser';
     return {
         pos: player.position, up: player.up, forward: player.forward,
+        playerView: true,                     // the 2nd-person (front) camera may be used here (camera.js)
         zoomScale: parkour ? 1.15 : 1,
         upOffset: parkour ? 4.5 : 10,
         backOffset: parkour ? 9 : 7,
@@ -730,12 +754,14 @@ export function drawWorld(renderer, meshes, textures, stack, game, time, planetM
     drawCaveEnterance(renderer, meshes, textures, stack, game, time);
     drawBuildingPyramid(renderer, meshes, textures, stack, time, game);
     drawCastle(renderer, meshes, textures, stack, time, game) ;
+    drawQuest(renderer, meshes, textures, stack, game, time);   // cave, pickaxe, mine, shop, pet
 
     // steam puffs: grow and shrink over their life
     for (const p of game.puffs) {
         const age = 1 - p.life / p.maxLife;
         const s = p.size * (0.6 + 1.4 * age) * Math.min(1, p.life * 3);
-        renderer.draw(meshes.rock, mult(translate(p.pos[0], p.pos[1], p.pos[2]), scale(s, s, s)), STEAM);
+        const mat = p.color ? material({ diffuse: p.color, emissive: p.color.map(c => c * 0.6) }) : STEAM;   // ore shards are colored
+        renderer.draw(meshes.rock, mult(translate(p.pos[0], p.pos[1], p.pos[2]), scale(s, s, s)), mat);
     }
 
     drawShip(renderer, meshes, textures, stack, game, time);
@@ -934,9 +960,19 @@ function drawVolcano(renderer, meshes, textures, stack, game, time) {
         renderer.draw(meshes.sphere, stack.top, material({ diffuse: [1, 0.4, 0.1], emissive: [glow, 0.3 * glow, 0.05] }));
     stack.pop();
 
-    // platforms: color shifts from blue (low) to orange (high) so it's easy to see the path
+    // platforms: puffy clouds whose color shifts from blue (low) to orange (high) so the path is easy to see
     for (const p of game.platforms) {
         const pl = PLANETS[p.planet];
+        if (p.kind === 'step') {
+            const t = p.index / 4;
+            stack.load(surfaceFrame(p.dir, tangentFor(p.dir), pl.radius + p.top, pl.center));
+            drawCloud(renderer, meshes, stack, material({
+                diffuse: [0.7 + 0.3 * t, 0.78 - 0.08 * t, 0.95 - 0.4 * t],
+                texture: textures.cloud, specular: [0.15, 0.15, 0.15], shininess: 10,
+                ambient: [0.45, 0.45, 0.5], emissive: [0.1, 0.1, 0.13],
+            }), p.size, time, p.index);
+            continue;
+        }
         stack.load(surfaceFrame(p.dir, tangentFor(p.dir), pl.radius + p.top - 0.12, pl.center));
         if (p.kind === 'summit') {
             stack.mul(scale(2 * p.size * 0.9, 0.24, 2 * p.size * 0.9));
@@ -1008,7 +1044,7 @@ function drawPyramid(renderer, meshes, textures, stack, time) {
     
     renderer.draw(meshes.sphere, stack.top, material({ diffuse: [0.6, 1, 1], emissive: [0.3 * g, g, g] }));
     
-    stack.load(surfaceFrame(VENT_DIR, tangentFor(VENT_DIR), A.radius, A.center));
+    stack.load(surfaceFrame(VENT_DIR, tangentFor(VENT_DIR), B.radius, B.center));
     stack.push();
         stack.mul(translate(0, 0.20, 0));
         stack.mul(scale(2, 0.50, 2.05));
