@@ -105,7 +105,25 @@ How it works:
 - The shop sign text is drawn on a 2D canvas and uploaded as a texture (`makeTextTexture` in `geometry.js`).
 - The volcano steps are now puffy clouds: clusters of flattened spheres that slowly swirl, with smoke wisps drifting off them. Collision is unchanged (same landing height and size).
 
+## Inventory bar
+How it works:
+- html and css to make an inventory box at the center bottom of the canvas, that is linked to existing item collection, that will put the text of the name of the item in an open slot.
+
+## cave puzzle
+How it works:
+- game phase switched to a new phase called "cavePhase" that is activated when you enter the cave. Upon approaching the cave entrance made by existing rock textures, the screen
+- fades out using html and then appears a zoom locked viewing a wall with tiles on it to which I uploaded some pipe textures. Upon entering the cave you cannot leave until the puzzle is complete. When you interact with the the tiles on the wall, only a select few pipe textures are circulated through requiring a bit more effort in completing the puzzle, and it gives the appearence of rotating blocks. The winning puzzle combinations are preset and then matched against so when each of the tiles match a specific winning puzzle combination, the red blocks on the sides turn from red to green symbolizing the completed puzzle. Upon exiting you can pick up the fuel which is needed later on to escape. Upon leaving the cave you cannot re-enter. This is done by adding the position of the cave's entrance to the existing collision. 
+
+## audio
+How it works: 
+- importing mp3 files using js .play() and putting specific audios to be played at specific points of the game such as at collecting items or escaping the planet.
+
+## Time elapsed stopwatch
+How is works:
+- tracking time as soon as loading is complete and presented using html and css on the top right of the canvas, and once you escape the ongoing time recording stops and then it outputs how long it took for the user to escape, in seconds. 
+
 AI USAGE
 -----------------
 AI was used in the creation of the readme as well as comments.
 
+AI was used in bug fixing converting canvas click coordinates to normalized device coordinates, using camera to determine which tile is being selected when clicked to be much more accurate.
