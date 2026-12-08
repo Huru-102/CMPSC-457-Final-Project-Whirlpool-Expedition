@@ -114,4 +114,7 @@ export function updateUI(game, scan, planetName) {
     if (t) setText('prompt', t);
 
     $('win').style.display = game.phase === 'won' ? 'block' : 'none';
+    // secret ending (secret.js)
+    $('secret-win').style.display = game.phase === 'secretWon' ? 'block' : 'none';
+    if (game.phase === 'secretWon') setText('secret-time', `Found in ${game.totalTime.toFixed(1)}s`);
 }

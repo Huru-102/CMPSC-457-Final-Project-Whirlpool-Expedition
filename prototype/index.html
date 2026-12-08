@@ -197,6 +197,10 @@ void main()
     #prompt { bottom: 175px; left: 50%; transform: translateX(-50%); font-size: 15px; display: none; border-color: #c8a040; }
     #win { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; padding: 24px 36px; display: none; font-size: 18px; }
     #win h2 { margin-top: 0; }
+    #secret-win { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; padding: 24px 36px; display: none; font-size: 17px;
+                  max-width: 460px; border: 2px solid #5fe08a; box-shadow: 0 0 34px rgba(95, 224, 138, 0.45); z-index: 60; }
+    #secret-win h2 { margin-top: 0; color: #7dffa6; letter-spacing: 0.04em; }
+    #secret-win button { background: #1f5a35; color: #fff; border: 1px solid #5fe08a; border-radius: 5px; padding: 6px 14px; cursor: pointer; }
     /* Minecraft-style nametag floating above the pet (positioned every frame by main.js) */
     #pet-nametag { position: absolute; display: none; transform: translate(-50%, -100%); pointer-events: none;
                    background: rgba(0, 0, 0, 0.45); color: #fff; padding: 2px 7px 1px;
@@ -280,6 +284,14 @@ void main()
         <h2>You escaped the Whirlpool Galaxy!</h2>
         <p>The ship is repaired and you're headed home.</p>
         <button id="btn-again">Play again</button>
+    </div>
+
+    <div id="secret-win" class="panel">
+        <h2>SECRET ENDING: Abducted by Glorps!</h2>
+        <p>The Glorps made you an honorary Glorp and took you home to their mothership.<br>
+           Your ship is still crashed... but who needs it?</p>
+        <p id="secret-time"></p>
+        <button id="btn-again-secret">Play again</button>
     </div>
 
     <div id="pet-nametag"></div>
