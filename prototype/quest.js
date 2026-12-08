@@ -11,6 +11,7 @@
 import { surfaceFrame, tangentFor, material } from './renderer.js';
 import { drawPickaxe, drawOreNode, drawPet, drawShop, drawCaveMound, drawLantern, drawMineCart, drawExitPad, ARTERIUM } from './items.js';
 import { showPopup, hidePopup } from './ui.js';
+import { makeObstacle, offsetDir as obstacleOffset } from './collision.js';
 
 export const ORE_NEEDED = 10;
 export const PET_NAME = 'Glorp';
@@ -114,12 +115,20 @@ export function setupQuest(game, planets) {
     };
 
     // collision (see planetWorld in gameplay.js)
-    game.obstacles[1].push({ dir: CAVE_DIR, radius: 1.15, topRadius: 0.6, height: 1.2 });
-    game.obstacles[2].push({ dir: SHOP_DIR, radius: 1.25, topRadius: 1.25, height: 1.9 });
+    // Shapes match items.js: the hill is a rock scaled 1.3 x 1.15 sunk 0.15 into the ground, plus two side boulders.
+    const hill = makeObstacle(CAVE_DIR, { name: 'cave hill', fwd: caveFwd, r: 1.3, height: 1.0, profile: 'dome' });
+    game.obstacles[1].push(hill,
+        makeObstacle(obstacleOffset(hill, -0.9, -0.5, B.radius), { name: 'boulder', fwd: caveFwd, r: 0.6, height: 0.55, profile: 'dome' }),
+        makeObstacle(obstacleOffset(hill, 0.85, -0.6, B.radius), { name: 'boulder', fwd: caveFwd, r: 0.55, height: 0.7, profile: 'dome' }));
+    // Shop: walls 2.2 x 1.8 on a 2.5 x 2.2 foundation; you can't jump onto the roof (1.55 high walls)
+    game.obstacles[2].push(makeObstacle(SHOP_DIR, { name: 'shop', fwd: shopFwd, rx: 1.25, rz: 1.1, height: 1.6, footprint: 'rect' }));
     game.obstacles[3] = [
-        ...walls.map(w => ({ dir: w.dir, radius: w.size * 0.9, topRadius: w.size * 0.6, height: w.size * 1.5 })),
-        ...lanterns.map(l => ({ dir: l.dir, radius: 0.15, topRadius: 0.15, height: 1.5 })),
-        { dir: game.questWorld.cart.dir, radius: 0.55, topRadius: 0.5, height: 0.8 },
+        // mine walls: rocks scaled (s, 1.7s, 1.1s) turned by `spin`, sunk 0.2 into the floor
+        ...walls.map(w => makeObstacle(w.dir, { name: 'mine wall', fwd: tangentFor(w.dir), spin: w.spin,
+                                                rx: w.size, rz: 1.1 * w.size, height: 1.7 * w.size - 0.2, profile: 'dome' })),
+        ...lanterns.map(l => makeObstacle(l.dir, { name: 'lantern', r: 0.12, height: 1.5 })),
+        // the cart body (the rails are flat, so you walk over them)
+        makeObstacle(game.questWorld.cart.dir, { name: 'mine cart', fwd: vec3(0, 0, 1), rx: 0.32, rz: 0.42, height: 0.75, footprint: 'rect' }),
     ];
 }
 

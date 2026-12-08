@@ -103,6 +103,7 @@ window.onload = function init() {
         onToggleView: toggleView,
         onReset: resetGame,
         onZoom: (z) => { camera.zoom = z; },
+        onTurnSpeed: (v) => { turnSpeedSetting = v; player.turnSpeed = v; },
     });
 
     gl.enable(gl.DEPTH_TEST);
@@ -162,9 +163,13 @@ function syncInventoryToUI(game) {
         slot.onclick = (e && e.onClick) ? (ev) => { ev.stopPropagation(); e.onClick(); } : null;
     });
 }
+// turn speed chosen with the slider (radians / second); kept across resets
+let turnSpeedSetting = 1.7;
+
 function resetGame() {
     game = createGame();
     player = new Player(PLANETS[0]);
+    player.turnSpeed = turnSpeedSetting;
     camera.snapNext = true;
 }
 

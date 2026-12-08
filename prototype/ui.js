@@ -16,6 +16,8 @@ export function initUI(handlers) {
     $('btn-reset').onclick = () => { handlers.onReset(); $('btn-reset').blur(); };
     $('btn-again').onclick = () => handlers.onReset();
     $('zoom-slider').oninput = (e) => handlers.onZoom(parseFloat(e.target.value));
+    $('turn-slider').oninput = (e) => { handlers.onTurnSpeed(parseFloat(e.target.value)); };
+    $('turn-slider').onchange = (e) => e.target.blur();      // give the keyboard back to the game
 }
 
 export function setViewLabel(view) {

@@ -8,6 +8,7 @@
 
 import { surfaceFrame, material } from './renderer.js';
 import { drawPickaxe, drawTopHat, drawBow } from './items.js';
+import { asShape, surfaceHeight } from './collision.js';
 
 const SUIT   = material({ diffuse: [0.92, 0.92, 0.95], specular: [0.4, 0.4, 0.4], shininess: 30 });
 const ACCENT = material({ diffuse: [0.95, 0.55, 0.15] });
@@ -18,11 +19,17 @@ const SHADOW = material({ diffuse: [0.04, 0.03, 0.06], ambient: [0, 0, 0], specu
 const GRAVITY = 14.0;        // units / s^2
 const JUMP_SPEED = 6.5;      // initial upward speed -> max jump height = v^2 / 2g ~= 1.5 units
 const COYOTE_TIME = 0.12;    // seconds after leaving an edge during which a jump still works
+const TURN_ACCEL = 9.0;      // how fast turning ramps up/down (1/s): a short tap only nudges the direction
+const BODY = 0.3;            // the astronaut's radius when bumping into things
+const FOOT = 0.12;           // how far past an edge the feet still hold you up
+const STEP = 0.3;            // anything lower than this you simply walk over
+const MAX_SLOPE = 1.0;       // steepest slope you can walk up (1 = 45 degrees)
 
 export class Player {
     constructor(planet) {
         this.speed = 3.5;               // surface units / second
-        this.turnSpeed = 2.6;           // radians / second
+        this.turnSpeed = 1.7;           // radians / second at full turn (was 2.6: too twitchy)
+        this.turnRate = 0;              // current turning speed, eases toward the target
         this.walkPhase = 0;
         this.swing = 0;                 // 0..1, how much the limbs swing
         this.visible = true;
@@ -60,9 +67,12 @@ export class Player {
         const move = (keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0);
         const R = this.planet.radius;
 
-        // Turning: rotate `forward` around `up`
-        if (turn !== 0) {
-            const a = turn * this.turnSpeed * dt;
+        // Turning: rotate `forward` around `up`. The turn rate eases in and out instead of jumping
+        // straight to full speed, so tapping A/D makes small corrections and holding it turns smoothly.
+        const targetRate = turn * this.turnSpeed;
+        this.turnRate += (targetRate - this.turnRate) * Math.min(1, dt * TURN_ACCEL);
+        if (Math.abs(this.turnRate) > 1e-4) {
+            const a = this.turnRate * dt;
             const side = cross(this.up, this.forward);
             this.forward = normalize(add(mult(Math.cos(a), this.forward), mult(Math.sin(a), side)));
         }
@@ -74,13 +84,20 @@ export class Player {
             const newUp = normalize(add(mult(c, this.up), mult(s, this.forward)));
             const newFwd = normalize(subtract(mult(c, this.forward), mult(s, this.up)));
 
-            // Collision: obstacles are upright shapes (rocks, ship, volcano). Each has a radius at the
-            // bottom, a radius at the top, and a height. We only block moves that go deeper into one.
-            const blocked = world.obstacles.some(o => {
-                if (this.h >= o.height) return false;                    // we're above it
-                const r = o.radius + (o.topRadius - o.radius) * (this.h / o.height) + 0.35;
-                const dNew = this.arcDist(newUp, o.dir, this.h), dOld = this.arcDist(this.up, o.dir, this.h);
-                return dNew < r && dNew < dOld;
+            // Collision (shapes in collision.js). For each obstacle we look at how high its surface is
+            // where our body would be after the move. We are blocked when that surface rises above us
+            // by more than a step, or when it is too steep to walk up. Low things (< STEP) are walked over,
+            // gentle ramps are walked up, walls and steep sides stop us. Moves that go *down* or away are
+            // always allowed, so you can never get stuck inside something.
+            const step = this.speed * dt;
+            const blocked = world.obstacles.some(raw => {
+                const o = asShape(raw);
+                const hNew = surfaceHeight(o, newUp, R + this.h, BODY);
+                if (hNew <= this.h + 0.02) return false;                 // nothing above our feet there
+                const hOld = Math.max(this.h, surfaceHeight(o, this.up, R + this.h, BODY));
+                if (hNew <= hOld + 1e-4) return false;                   // not climbing: fine
+                if (hNew > this.h + STEP) return true;                   // a wall or a big step up
+                return o.height > STEP && (hNew - hOld) / step > MAX_SLOPE;   // too steep to walk up
             });
             if (!blocked) { this.up = newUp; this.forward = newFwd; }
             if (this.onGround) this.walkPhase += dt * 9 * move;
@@ -100,12 +117,23 @@ export class Player {
         this.vh -= GRAVITY * dt;
         this.h += this.vh * dt;
 
-        // What's under us? The ground (h = 0) or the highest platform whose top we were above.
+        // What's under us? The ground (h = 0), the highest platform whose top we were above,
+        // or the top surface of an obstacle (rock, ship, building...).
         let support = 0, supportPlatform = null, shadowH = 0;
         for (const p of world.platforms) {
-            if (this.arcDist(this.up, p.dir, p.top) > p.size) continue;     // not over this platform
+            // FOOT: the feet reach a little past our center, so landing near an edge still counts
+            if (this.arcDist(this.up, p.dir, p.top) > p.size + FOOT) continue;   // not over this platform
             if (p.top <= prevH + 0.05 && p.top > support) { support = p.top; supportPlatform = p; }
             if (p.top <= this.h + 0.05 && p.top > shadowH) shadowH = p.top;
+        }
+        for (const raw of world.obstacles) {
+            const o = asShape(raw);
+            const top = surfaceHeight(o, this.up, R + prevH, FOOT);
+            if (top <= 0) continue;
+            // while on the ground we may step up onto low things; in the air we land on what we fall onto
+            const reach = this.onGround ? STEP : 0.05;
+            if (top <= prevH + reach && top > support) { support = top; supportPlatform = o; }
+            if (top <= this.h + 0.05 && top > shadowH) shadowH = top;
         }
         this.shadowH = Math.max(shadowH, support);
 
