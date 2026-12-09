@@ -189,6 +189,9 @@ The **narrator** is the browser's built-in text-to-speech (`speechSynthesis`, an
 - **Ship parts** (`drawShipPart` in `items.js`): the three pickups are now real-looking hardware built from simple meshes instead of glowing stars: a fuel canister with a glowing fuel band, a thruster with cooling fins, a nozzle and a glowing core, and a swept wing panel with a glowing stripe. Each hovers, turns slowly and has a soft glow on the ground under it so it's still easy to spot.
 - **Temple door**: it now triggers within 2.1 of the door, measured along the ground. The old check was a 1.5 straight-line distance, and with the temple's hitbox you could only reach it from a narrow spot. A bot walking at the temple from 16 directions now triggers it from the whole front and right side, but not from the back.
 
+## favicon icon
+- added to browser tab implemented using a simple line of html to make the tab browser look more polished
+
 AI USAGE
 -----------------
 AI was used in the creation of the readme as well as comments.
