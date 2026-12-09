@@ -280,3 +280,59 @@ export function drawCloud(renderer, meshes, stack, mat, size, time, seed = 0) {
         }
     stack.pop();
 }
+
+// ---------------- ship parts (the three pickups) ----------------
+// Built from simple meshes so they look like real hardware instead of the old glowing stars.
+// Each has one small glowing element in the part's color so you can still spot it from a distance.
+// Origin = center of the part; it is about 0.6 tall.
+const HULL_METAL = material({ diffuse: [0.68, 0.7, 0.76], specular: [1, 1, 1], shininess: 90 });
+const DARK_METAL = material({ diffuse: [0.22, 0.23, 0.27], specular: [0.6, 0.6, 0.7], shininess: 50 });
+const HAZARD     = material({ diffuse: [0.95, 0.75, 0.1], specular: [0.4, 0.4, 0.4], shininess: 20 });
+
+export function drawShipPart(renderer, meshes, stack, id, color, time) {
+    const pulse = 0.55 + 0.25 * Math.sin(time * 4);
+    const GLOW = material({ diffuse: color, specular: [1, 1, 1], shininess: 80, emissive: color.map(c => c * pulse) });
+
+    if (id === 'fuel') {
+        // fuel cell: a metal canister with end caps, a glowing fuel window band and a carry handle
+        part(renderer, stack, meshes.cylinder, HULL_METAL, 0, -0.27, 0, 0.17, 0.54, 0.17);
+        part(renderer, stack, meshes.sphere, DARK_METAL, 0, 0.27, 0, 0.18, 0.05, 0.18);
+        part(renderer, stack, meshes.sphere, DARK_METAL, 0, -0.27, 0, 0.18, 0.05, 0.18);
+        part(renderer, stack, meshes.cylinder, GLOW, 0, -0.07, 0, 0.176, 0.16, 0.176);
+        part(renderer, stack, meshes.cylinder, HAZARD, 0, 0.14, 0, 0.176, 0.04, 0.176);
+        part(renderer, stack, meshes.cube, DARK_METAL, -0.07, 0.36, 0, 0.03, 0.14, 0.04);
+        part(renderer, stack, meshes.cube, DARK_METAL, 0.07, 0.36, 0, 0.03, 0.14, 0.04);
+        part(renderer, stack, meshes.cube, DARK_METAL, 0, 0.43, 0, 0.17, 0.03, 0.04);
+    } else if (id === 'engine') {
+        // thruster core: engine body with cooling fins, a bell nozzle and a glowing core inside it
+        part(renderer, stack, meshes.cylinder, HULL_METAL, 0, -0.02, 0, 0.2, 0.3, 0.2);
+        part(renderer, stack, meshes.sphere, DARK_METAL, 0, 0.28, 0, 0.2, 0.07, 0.2);
+        for (let i = 0; i < 6; i++) {
+            stack.push();
+                stack.mul(rotateY(i * 60));
+                part(renderer, stack, meshes.cube, DARK_METAL, 0.21, 0.13, 0, 0.06, 0.24, 0.02);
+            stack.pop();
+        }
+        stack.push();                                   // nozzle: the frustum turned upside down
+            stack.mul(translate(0, -0.02, 0));
+            stack.mul(rotateX(180));
+            stack.mul(scale(0.27, 0.28, 0.27));
+            renderer.draw(meshes.volcano, stack.top, DARK_METAL);
+        stack.pop();
+        part(renderer, stack, meshes.sphere, GLOW, 0, -0.2, 0, 0.13, 0.1, 0.13);
+    } else {
+        // wing panel: a swept, tapered plate with a leading-edge spar and a glowing stripe
+        stack.push();
+            stack.mul(rotateZ(18));                     // tilted so you can see its top
+            part(renderer, stack, meshes.cube, HULL_METAL, 0, 0, 0, 0.95, 0.04, 0.42);
+            stack.push();
+                stack.mul(translate(0.47, 0, 0.06));
+                stack.mul(rotateY(-28));
+                part(renderer, stack, meshes.cube, HULL_METAL, 0.13, 0, 0, 0.3, 0.035, 0.27);
+            stack.pop();
+            part(renderer, stack, meshes.cube, DARK_METAL, 0, 0, -0.22, 0.97, 0.07, 0.05);
+            part(renderer, stack, meshes.cube, GLOW, 0, 0.025, 0.05, 0.85, 0.012, 0.06);
+            for (let i = 0; i < 5; i++) part(renderer, stack, meshes.sphere, DARK_METAL, -0.38 + i * 0.19, 0.025, 0.15, 0.02, 0.01, 0.02);
+        stack.pop();
+    }
+}

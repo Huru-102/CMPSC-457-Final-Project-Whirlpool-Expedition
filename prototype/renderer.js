@@ -23,8 +23,8 @@ export function createRenderer(gl) {
             pointSize:    u("uPointSize"),
             lightPos:     u("uLightPos"),
             lightColor:   u("uLightColor"), //We're gonna have to edit this for new lights from stuff
-            lightPos:     u("uLightPos"),
-            lightColor:   u("uLightColor"),
+            lightPos2:    u("uLightPos2"),     // second point light (these two were missing, so it never turned on)
+            lightColor2:  u("uLightColor2"),
             ambient:      u("uAmbient"),
             diffuse:      u("uDiffuse"),
             specular:     u("uSpecular"),
@@ -37,6 +37,7 @@ export function createRenderer(gl) {
         },
         view: mat4(),
         projection: mat4(),
+        ambientScale: 1,               // < 1 darkens every material's ambient term (dark cave in secret.js)
     };
 
     gl.uniform1i(r.loc.texture, 0);
@@ -64,8 +65,10 @@ export function createRenderer(gl) {
         gl.uniform3f(r.loc.lightColor2, color[0], color[1], color[2]);
     };
 
+    r.setLightColor = (color) => { gl.uniform3f(r.loc.lightColor, color[0], color[1], color[2]); };
+
     r.setMaterial = (m) => {
-        gl.uniform3fv(r.loc.ambient, m.ambient);
+        gl.uniform3fv(r.loc.ambient, r.ambientScale === 1 ? m.ambient : m.ambient.map(c => c * r.ambientScale));
         gl.uniform3fv(r.loc.diffuse, m.diffuse);
         gl.uniform3fv(r.loc.specular, m.specular);
         gl.uniform1f(r.loc.shininess, m.shininess);

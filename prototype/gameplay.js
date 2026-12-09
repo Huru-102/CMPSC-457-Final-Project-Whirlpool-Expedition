@@ -4,14 +4,17 @@
 
 import { surfaceFrame, frameAt, tangentFor, material } from './renderer.js';
 import { setupQuest, updateQuest, drawQuest, closePopup, QUEST_KEEPOUT_B } from './quest.js';
-import { drawCloud } from './items.js';
+import { drawCloud, drawShipPart } from './items.js';
+import { makeTravelHint, currentTravelHint } from './signs.js';
+import { makeObstacle } from './collision.js';
+import { setupSecret, updateSecret, updateSecretCutscene, secretCamera, drawSecret } from './secret.js';
 
 // ---------------- planets ----------------
 export const PLANETS = [
     // texRotX: rotates the planet mesh so the texture's pole "pinch" isn't where the player walks first
-    { id: 0, name: 'Planet 1', center: vec3(0, 0, 0),     radius: 6.0, texture: 'planet',  tint: [0.75, 0.62, 0.8], texScale: [6, 3],   texRotX: 90 },
-    { id: 1, name: 'Planet 2',  center: vec3(26, 7, -14),  radius: 4.5, texture: 'planet2', tint: [0.45, 0.8, 0.72], texScale: [5, 2.5], texRotX: 0 },
-    { id: 2, name: 'Planet 3',  center: vec3(-12, 30, -122),  radius: 7.5, texture: 'planet3', tint: [0.95, 0.5, 0.62], texScale: [5, 2.5], texRotX: 45 },
+    { id: 0, name: 'Planet 1', center: vec3(0, 0, 0),     radius: 7.5, texture: 'planet',  tint: [0.75, 0.62, 0.8], texScale: [6, 3],   texRotX: 90 },
+    { id: 1, name: 'Planet 2',  center: vec3(26, 7, -14),  radius: 5.6, texture: 'planet2', tint: [0.45, 0.8, 0.72], texScale: [5, 2.5], texRotX: 0 },
+    { id: 2, name: 'Planet 3',  center: vec3(-12, 30, -122),  radius: 9.4, texture: 'planet3', tint: [0.95, 0.5, 0.62], texScale: [5, 2.5], texRotX: 45 },
     // The Arterium Mine (cave interior, see quest.js): a huge, far-away sphere so its floor is almost flat
     // and the normal walking code works inside it. `interior` = no starfield, cave lighting (main.js).
     { id: 3, name: 'Arterium Mine', center: vec3(0, -500, 0), radius: 40, texture: 'mine', tint: [0.36, 0.27, 0.28], texScale: [40, 20], texRotX: 90, interior: true },
@@ -94,9 +97,18 @@ const C_TOWARD_B = normalize(subtract(B.center, C.center)); // I was going throu
 
 const C_LANDING = normalize(add(C_TOWARD_B, mult(0.35, tangentFor(C_TOWARD_B))));
 
+// Travel hints (signs.js): walk up to something that takes you to another planet and a banner at the top
+// of the screen says where it goes. Ranges are measured along the ground from the object's center.
+const TRAVEL_HINTS = [
+    makeTravelHint(A, VOLCANO.dir, 5.0, 'TO PLANET 2', 'Climb the volcano and ride the geyser'),
+    makeTravelHint(B, VENT_DIR, 2.8, 'BACK TO PLANET 1', 'Step on the steam vent'),
+    makeTravelHint(B, TOWARD_C, 4.2, 'TO PLANET 3', 'Touch the glowing door of the temple'),
+    makeTravelHint(C, TOWARD_A_FROM_C, 2.8, 'BACK TO PLANET 1', 'Step on the steam vent'),
+];
+
 const temple = {
     dir: TOWARD_C,
-    height: 1.5,
+    height: 3.2,      // tip of the temple as drawn (pyramid scaled 1.5 tall, raised 0.2): you land on the tip -H/collision pass
     width: 3.5,
     depth: 3.5,
     baseR: 3.5,
@@ -203,7 +215,7 @@ export function createGame() {
         planet: 1,               // Planet B
         dir: TOWARD_C,           // The direction you calculated
         top: temple.height,      // How high off the ground it is
-        size: 1.5,               // How wide the trigger area is
+        size: 0.5,               // the pyramid's tip (it was 1.5: you stood on air next to the slope)
         kind: 'templePeak'       // The custom name for your trigger!
     });
 
@@ -217,24 +229,37 @@ export function createGame() {
         ...QUEST_KEEPOUT_B,                       // cave + pickaxe (quest.js)
         ...parts.filter(p => p.planet === 1).map(p => ({ dir: p.dir, dist: 2 })),
     ];
-    const rocks = [...makeRocks(A, 14, keepA, 457), ...makeRocks(B, 9, keepB, 458)];
+    const rocks = [...makeRocks(A, 18, keepA, 457), ...makeRocks(B, 12, keepB, 458)];   // planets 25% bigger -> a few more rocks
 
-    // obstacles: upright shapes with a bottom radius, top radius and height
+    // obstacles: bounding shapes that match each drawn object (footprint + height profile, see collision.js)
     const obstacles = [[], [], [], []]; //These obstacles are actually about creating the collision for the things you've draw. -H
                                 //second note. I made these have top collision now. They didn't before, and I didn't know why. 
                                 //THIRD AND MOST IMPORTANTLY. Each index represents a planet. 0 is A. 1 is B
-    obstacles[0].push({ dir: SHIP_DIR, radius: 1.3, topRadius: 1.3, height: 1.4 });
-    obstacles[0].push({ dir: VOLCANO.dir, radius: VOLCANO.baseR, topRadius: VOLCANO.topR, height: VOLCANO.height });
+    // Each shape below is measured from its draw code (see collision.js for what the fields mean).
+    // Ship: a box along the hull, nose to engine (z -1.55 .. +1.9); widened in updateGame once the wings are on.
+    const shipObstacle = makeObstacle(SHIP_DIR, { name: 'ship', fwd: SHIP_FWD, rx: 0.85, rz: 1.75, height: 0.85, footprint: 'rect' });
+    obstacles[0].push(shipObstacle);
+    // Volcano: the frustum is drawn 1.85 wide at its base, sunk 0.3 into the ground -> 1.79 at the ground, 0.87 at the rim.
+    obstacles[0].push(makeObstacle(VOLCANO.dir, { name: 'volcano', r: 1.79, height: VOLCANO.height, profile: 'cone', topScale: 0.49 }));
+    // Planet 1 cave: a rock dome drawn 3.15 wide and 2.83 tall, 0.3 below ground -> 3.1 wide, 2.5 tall above it.
+    obstacles[0].push(makeObstacle(CAVE1.dir, { name: 'cave', fwd: C_T1, r: 3.1, height: 2.5, profile: 'dome' }));
+    // Cave entrance (the dark red dome): solid too; walking into it enters the cave (see nearCave)
+    obstacles[0].push(makeObstacle(CAVE1Entrance.dir, { name: 'cave entrance', fwd: CE_T1, r: 2.0, height: 2.0, profile: 'dome' }));
+    // Vent pedestals: tapered boxes, 2.0 x 2.05 at the base, half that on top, 0.45 tall (you can walk up the sides)
+    obstacles[1].push(makeObstacle(VENT_DIR, { name: 'vent B', fwd: tangentFor(VENT_DIR), rx: 1.0, rz: 1.025, height: 0.45, footprint: 'rect', profile: 'cone', topScale: 0.5 }));
+    obstacles[2].push(makeObstacle(TOWARD_A_FROM_C, { name: 'vent C', fwd: tangentFor(TOWARD_A_FROM_C), rx: 1.0, rz: 1.025, height: 0.45, footprint: 'rect', profile: 'cone', topScale: 0.5 }));
+    // Temple: a square pyramid 3.1 wide at the ground with pillars at the corners, 3.2 tall
+    obstacles[1].push(makeObstacle(TOWARD_C, { name: 'temple', fwd: tangentFor(TOWARD_C), r: 1.75, height: temple.height, footprint: 'rect', profile: 'cone', topScale: 0.12 }));
+    // Castle on Planet 3 (had no collision before): same pyramid without pillars
+    obstacles[2].push(makeObstacle(castle.dir, { name: 'castle', fwd: tangentFor(castle.dir), r: 1.6, height: 3.2, footprint: 'rect', profile: 'cone', topScale: 0.12 }));
 
-    obstacles[0].push({dir: CAVE1.dir, radius: CAVE1.baseR * .8, topRadius: CAVE1.baseR, height: CAVE1.height})
-    obstacles[1].push({ dir: VENT_DIR, radius: 1, topRadius: 1, height: 0.5 });
-    obstacles[1].push({ dir: TOWARD_C, radius: 1.5, topRadius: 1, height: 2.5}); 
-    obstacles[2].push({ dir: TOWARD_A_FROM_C, radius: 1, topRadius: 1, height: 0.5 });
-
-    for (const r of rocks) obstacles[r.planet].push({ dir: r.dir, radius: r.size, topRadius: r.size * 0.6, height: r.size * 0.9 });
+    // Rocks: drawn as a lumpy sphere scaled (s, 0.7s, 1.2s) and turned by `spin` -> an oval dome turned the same way
+    for (const r of rocks) obstacles[r.planet].push(makeObstacle(r.dir, {
+        name: 'rock', fwd: r.fwd, spin: r.spin, rx: 0.92 * r.size, rz: 1.1 * r.size, height: 0.66 * r.size, profile: 'dome',
+    }));
 
     const game = {
-        parts, rocks, platforms, obstacles,
+        parts, rocks, platforms, obstacles, shipObstacle,
         inventory: [],
         installed: 0,
         phase: 'explore',          // 'explore' | 'geyser' | 'flight' | 'escaping' | 'won'
@@ -250,27 +275,21 @@ export function createGame() {
         nearShip: false,
         nearVolcano: false,
         nearCave: false,
-        message: 'Your ship crashed! Find 3 missing parts (glowing stars) and bring them back.',
+        message: 'Your ship crashed! Find the 3 missing ship parts and bring them back.',
         messageTime: 5,
     };
     setupQuest(game, PLANETS);      // pickaxe, mine, shop, pet (quest.js)
+    setupSecret(game, PLANETS);     // Planet 3 switch puzzle + secret ending (secret.js)
     return game;
 }
 
 // obstacles + platforms for the planet the player is on
+// (Obstacle tops are still standable: player.js now stands on each obstacle's real surface, so a rock's
+//  top is where the rock is drawn instead of a flat disc at a guessed height.)
 export function planetWorld(game, planet) {
-    const obstaclePlatforms = game.obstacles[planet.id].map(obs => ({
-        planet: planet.id,
-        dir: obs.dir,
-        top: obs.height,
-        size: obs.topRadius, // Use the top radius so sloped objects work correctly
-        kind: 'obstacle_top'
-    }));
-
     return {
         obstacles: game.obstacles[planet.id],
-        // Combine the manual platforms with the auto-generated obstacle platforms
-        platforms: [...game.platforms.filter(p => p.planet === planet.id), ...obstaclePlatforms],
+        platforms: game.platforms.filter(p => p.planet === planet.id),
     };
 }
 
@@ -488,7 +507,7 @@ export function updateGame(game, player, dt, input) {
         if (s) geyserPuff(game, A, s.dir, s.top - 0.1, 0.5);
     }
 
-    if (game.phase !== "won") game.totalTime += dt; // while game still going time being tracked
+    if (game.phase !== "won" && game.phase !== 'secret' && game.phase !== 'secretWon') game.totalTime += dt; // while game still going time being tracked
     if (game.phase === 'explore') {
         const planet = player.planet;
         const pPos = player.position;
@@ -512,15 +531,17 @@ export function updateGame(game, player, dt, input) {
                 
         }
         else if (game.puzStatus === true) {
-            game.obstacles[0].push({dir: CAVE1Entrance.dir, radius: CAVE1Entrance.baseR * .8, topRadius: CAVE1Entrance.baseR, height: CAVE1Entrance.height});
-            if (game.nearCave) say(game, "Puzzle completed. Cannot re-enter cave.", 2);
+            // (the entrance is a solid obstacle from the start now; it used to be pushed here again every frame)
+            if (game.nearCave && game.messageTime <= 0) say(game, "Puzzle completed. Cannot re-enter cave.", 2);
 
                 }
 
         // pick up parts on this planet by walking into them
         for (const p of game.parts) {  //cant pick up fuel till cave puzzle completed
             if (p.collected || p.planet !== planet.id || (p.id === "fuel" && game.puzStatus !==true)) continue;
-            if (length(subtract(pPos, worldPos(planet, p.dir, 0.6))) < 1.1) {
+            // fair pickup: our body (radius 0.35) touches the star (radius 0.55) along the ground,
+            // and we're not jumping clear over it (star floats 0.55 - 0.85 up)
+            if (arc(player.up, p.dir, planet.radius) < 0.95 && player.h < 1.3) {
                 collectAudio.play();
                 p.collected = true;
                 game.inventory.push(p);
@@ -531,7 +552,12 @@ export function updateGame(game, player, dt, input) {
 
         game.nearShip = planet === A && length(subtract(pPos, worldPos(A, SHIP_DIR, 0))) < 2.4;
         game.nearVolcano = planet === A && arc(player.up, VOLCANO.dir, A.radius) < 4.5;
-        game.nearCave = planet === A && length(subtract(pPos, worldPos(A, CAVE1Entrance.dir, 0))) < 1.5;
+        // touching the red entrance dome (its radius 2.0 + body 0.3 + a little reach) enters the cave
+        game.nearCave = planet === A && player.h < 1 && arc(player.up, CAVE1Entrance.dir, A.radius) < 2.55;
+
+        // the ship's hitbox widens once the wings are installed (they stick out 1.75 to each side)
+        const wingsOn = game.parts.some(p => p.id === 'wing' && p.installed);
+        game.shipObstacle.rx = wingsOn ? 1.75 : 0.85;
 
         // parkour progress messages
         const on = player.standingOn;
@@ -563,8 +589,11 @@ export function updateGame(game, player, dt, input) {
 
         if (planet === B && game.doorLightPos) {
             const doorPos = vec3(game.doorLightPos[0], game.doorLightPos[1], game.doorLightPos[2])
-            
-            if (length(subtract(pPos, doorPos)) < 1.5) { //number is the distance to the door
+            // Touching the door: measured along the ground (so height doesn't matter) with a wider reach.
+            // The temple's hitbox keeps you about 1.3 from the door point, so the old 1.5 (straight-line)
+            // only worked from a narrow spot. h < 1 so landing on the roof doesn't send you straight back.
+            const doorDir = normalize(subtract(doorPos, B.center));
+            if (player.h < 1.0 && arc(player.up, doorDir, B.radius) < 2.1) {
                 transportToTempleRoof(game, player);
             }
         }
@@ -575,8 +604,13 @@ export function updateGame(game, player, dt, input) {
             say(game, 'The geyser is rumbling...', 2);
         }
 
+        // banner at the top when you're near a way to another planet (shown by ui.js)
+        game.travelHint = currentTravelHint(TRAVEL_HINTS, player);
+
         // side quest: pickaxe, mine, shop, pet (may use up the E press)
         updateQuest(game, player, dt, input);
+        // Planet 3 secret: switches + lamps in front of the Glorp Grotto (secret.js)
+        updateSecret(game, player, dt, input);
 
         if (input.interact && game.phase === 'explore') {
             if (!game.nearShip) {
@@ -624,6 +658,8 @@ export function updateGame(game, player, dt, input) {
             startFlight(game, player, C, C_LANDING, 2.5);
 
         }
+    } else if (game.phase === 'secret' || game.phase === 'secretWon') {
+        updateSecretCutscene(game, player, dt, input);      // secret ending cutscene (secret.js)
     } else if (game.phase === 'flight') {
         updateFlight(game, player, dt);
     } 
@@ -658,6 +694,8 @@ export function updateGame(game, player, dt, input) {
 
 // what the camera should follow
 export function cameraTarget(game, player) {
+    const secretShot = secretCamera(game, player);          // scripted shots during the secret ending
+    if (secretShot) return secretShot;
     if (game.phase === 'flight') {
         const up = vec3(0, 1, 0);
         const d = subtract(game.flight.p2, game.flight.p0);
@@ -731,19 +769,23 @@ export function drawWorld(renderer, meshes, textures, stack, game, time, planetM
 
     }
 
-    // collectible parts: spinning, bobbing stars
+    // collectible parts: real ship hardware (items.js: fuel canister, thruster, wing panel) that hovers
+    // and turns slowly, with a faint glow on the ground under it so you can still spot it
     for (const p of game.parts) {
         // hid visisbility of fuel cell till the cave puzzle completed - N
         if (p.collected || (p.id === "fuel" && game.puzStatus !== true)) continue;
         const pl = PLANETS[p.planet];
         stack.load(surfaceFrame(p.dir, tangentFor(p.dir), pl.radius, pl.center));
-        stack.mul(translate(0, 0.7 + 0.15 * Math.sin(time * 2.5), 0));
-        stack.mul(rotateY(time * 120));
-        stack.mul(scale(1.1, 1.1, 1.1));
-        renderer.draw(meshes.star, stack.top, material({
-            diffuse: p.color, specular: [1, 1, 1], shininess: 60,
-            emissive: p.color.map(c => c * (0.35 + 0.15 * Math.sin(time * 4))),
-        }));
+        stack.push();
+            stack.mul(translate(0, 0.02, 0));
+            stack.mul(scale(0.55, 0.01, 0.55));
+            renderer.draw(meshes.sphere, stack.top, material({ diffuse: [0, 0, 0], ambient: [0, 0, 0], specular: [0, 0, 0],
+                emissive: p.color.map(c => c * (0.35 + 0.1 * Math.sin(time * 3))) }));
+        stack.pop();
+        stack.mul(translate(0, 0.7 + 0.08 * Math.sin(time * 2), 0));
+        stack.mul(rotateY(time * 45));
+        stack.mul(scale(1.15, 1.15, 1.15));
+        drawShipPart(renderer, meshes, stack, p.id, p.color, time);
     }
 
     drawVolcano(renderer, meshes, textures, stack, game, time);
@@ -755,6 +797,7 @@ export function drawWorld(renderer, meshes, textures, stack, game, time, planetM
     drawBuildingPyramid(renderer, meshes, textures, stack, time, game);
     drawCastle(renderer, meshes, textures, stack, time, game) ;
     drawQuest(renderer, meshes, textures, stack, game, time);   // cave, pickaxe, mine, shop, pet
+    drawSecret(renderer, meshes, textures, stack, game, time);  // Glorp Grotto + secret ending (secret.js)
 
     // steam puffs: grow and shrink over their life
     for (const p of game.puffs) {

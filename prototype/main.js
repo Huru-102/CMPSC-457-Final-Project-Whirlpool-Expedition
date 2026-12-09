@@ -6,6 +6,7 @@ import * as G from './geometry.js';
 import { Player } from './player.js';
 import { Camera } from './camera.js';
 import { PLANETS, createGame, updateGame, cameraTarget, drawWorld, scanParts, planetWorld } from './gameplay.js';
+import { secretLighting } from './secret.js';
 import { initUI, updateUI, setCameraLabel, setViewLabel, setZoomSlider } from './ui.js';
 import { mineLightPos, ORE_NEEDED, PET_NAME, SHOP_ITEMS, togglePickaxe, toggleHeadwear, cycleHeadwear, petNametagPos } from './quest.js';
 
@@ -103,6 +104,7 @@ window.onload = function init() {
         onToggleView: toggleView,
         onReset: resetGame,
         onZoom: (z) => { camera.zoom = z; },
+        onTurnSpeed: (v) => { turnSpeedSetting = v; player.turnSpeed = v; },
     });
 
     gl.enable(gl.DEPTH_TEST);
@@ -162,10 +164,16 @@ function syncInventoryToUI(game) {
         slot.onclick = (e && e.onClick) ? (ev) => { ev.stopPropagation(); e.onClick(); } : null;
     });
 }
+// turn speed chosen with the slider (radians / second); kept across resets
+let turnSpeedSetting = 1.7;
+
 function resetGame() {
     game = createGame();
     player = new Player(PLANETS[0]);
+    player.turnSpeed = turnSpeedSetting;
     camera.snapNext = true;
+    const fade = document.getElementById('fadingScreen');    // in case R was pressed mid-cutscene
+    if (fade) fade.style.opacity = 0;
 }
 
 // V: switch between the normal follow camera and the 2nd-person front camera
@@ -266,7 +274,11 @@ function setupInput() {
     document.getElementById('btn-again').addEventListener('click', () => {
         resetGame();
         document.getElementById('win').style.display = 'none';
-});  
+});
+    document.getElementById('btn-again-secret').addEventListener('click', () => {
+        resetGame();
+        document.getElementById('secret-win').style.display = 'none';
+    });  
     
 }
 
@@ -341,10 +353,18 @@ function render(now) {
     }
 
 
+    // the Glorp Grotto's lamps and the secret-ending cutscene bring their own lights (secret.js)
+    const sl = secretLighting(game, player);
+    if (sl && sl.light) renderer.setLight(sl.light);
+    renderer.setLightColor(sl && sl.color ? sl.color : [1.0, 0.95, 0.85]);
+    if (sl && sl.light2) renderer.setLight2(sl.light2, sl.color2);
+    renderer.ambientScale = sl && sl.ambient !== undefined ? sl.ambient : 1;
+
     drawWorld(renderer, meshes, textures, stack, game, time, PLANETS.map(planetMaterial));
+    renderer.ambientScale = 1;
     player.draw(renderer, meshes, stack);
 
-    updateUI(game, scanParts(game, player), player.planet.name);
+    updateUI(game, scanParts(game, player), game.phase === 'secret' ? '???' : player.planet.name);
 
     syncInventoryToUI(game);
     updatePetNametag(view, camera.projectionMatrix(aspect)); 

@@ -16,6 +16,8 @@ export function initUI(handlers) {
     $('btn-reset').onclick = () => { handlers.onReset(); $('btn-reset').blur(); };
     $('btn-again').onclick = () => handlers.onReset();
     $('zoom-slider').oninput = (e) => handlers.onZoom(parseFloat(e.target.value));
+    $('turn-slider').oninput = (e) => { handlers.onTurnSpeed(parseFloat(e.target.value)); };
+    $('turn-slider').onchange = (e) => e.target.blur();      // give the keyboard back to the game
 }
 
 export function setViewLabel(view) {
@@ -97,6 +99,15 @@ export function updateUI(game, scan, planetName) {
     msg.style.display = game.messageTime > 0 ? 'block' : 'none';
     setText('message', game.message);
 
+    // travel banner ("TO PLANET 2 ...") at the top; moves down below a message when one is showing
+    const hint = game.phase === 'explore' ? game.travelHint : null;
+    const banner = $('travel-hint');
+    banner.style.display = hint ? 'block' : 'none';
+    if (hint) {
+        setText('travel-hint', `<span class="th-title">&#10148; ${hint.title}</span><span class="th-detail">${hint.detail}</span>`);
+        banner.style.top = game.messageTime > 0 ? '66px' : '14px';
+    }
+
     const prompt = $('prompt');
     let t = null;
     if (game.phase === 'explore' && game.prompt) {
@@ -112,4 +123,7 @@ export function updateUI(game, scan, planetName) {
     if (t) setText('prompt', t);
 
     $('win').style.display = game.phase === 'won' ? 'block' : 'none';
+    // secret ending (secret.js)
+    $('secret-win').style.display = game.phase === 'secretWon' ? 'block' : 'none';
+    if (game.phase === 'secretWon') setText('secret-time', `Found in ${game.totalTime.toFixed(1)}s`);
 }
