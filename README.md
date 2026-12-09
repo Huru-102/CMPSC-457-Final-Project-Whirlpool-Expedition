@@ -130,3 +130,5 @@ AI USAGE
 AI was used in the creation of the readme as well as comments.
 
 AI was used in bug fixing converting canvas click coordinates to normalized device coordinates, using camera to determine which tile is being selected when clicked to be much more accurate.
+
+AI was used in bug fixing the for loop for placing tiles on cave wall
