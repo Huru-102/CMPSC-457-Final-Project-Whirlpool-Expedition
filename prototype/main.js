@@ -5,8 +5,10 @@ import { createRenderer, MatrixStack, material } from './renderer.js';
 import * as G from './geometry.js';
 import { Player } from './player.js';
 import { Camera } from './camera.js';
-import { PLANETS, createGame, updateGame, cameraTarget, drawWorld, scanParts, planetWorld } from './gameplay.js';
+import { PLANETS, createGame, updateGame, cameraTarget, drawWorld, scanParts, planetWorld, beginTitle } from './gameplay.js';
 import { secretLighting } from './secret.js';
+import { dialScreenPoints, dialViewText } from './runes.js';
+import { startIntro, setNarrator, stopNarrator, introLighting } from './intro.js';
 import { initUI, updateUI, setCameraLabel, setViewLabel, setZoomSlider } from './ui.js';
 import { mineLightPos, ORE_NEEDED, PET_NAME, SHOP_ITEMS, togglePickaxe, toggleHeadwear, cycleHeadwear, petNametagPos } from './quest.js';
 
@@ -96,6 +98,8 @@ window.onload = function init() {
 
     camera = new Camera();
     resetGame();
+    beginTitle(game);           // first load: title screen, then the opening cutscene (intro.js)
+    player.visible = false;     // nobody on the planet yet: you haven't crashed
     setupInput();
 
     initUI({
@@ -117,6 +121,22 @@ window.onload = function init() {
 
     requestAnimationFrame(render);
 };
+
+// Rune dial close-up: where each dial is on the screen (in CSS pixels), so a click can be matched to a dial.
+// Same projection as the nametag below: projection * view * point, divide by w, then to pixels.
+function updateDialScreen(view, projection) {
+    const toPx = (p) => {
+        const c = mult(projection, mult(view, vec4(p[0], p[1], p[2], 1.0)));
+        return { x: (c[0] / c[3] * 0.5 + 0.5) * canvas.clientWidth, y: (1 - (c[1] / c[3] * 0.5 + 0.5)) * canvas.clientHeight };
+    };
+    game.runes.screen = dialScreenPoints(game).map(({ center, rim }) => {
+        const c = toPx(center), e = toPx(rim);
+        return { x: c.x, y: c.y, r: Math.hypot(e.x - c.x, e.y - c.y) };
+    });
+    const t = dialViewText(game);
+    document.getElementById('dial-clues').innerHTML = t.clues;
+    document.getElementById('dial-selected').textContent = t.selected;
+}
 
 // Minecraft-style nametag over the pet: project the point above its head to the screen
 // (projection * view * position, then divide by w) and place the HTML label there.
@@ -172,6 +192,7 @@ function resetGame() {
     player = new Player(PLANETS[0]);
     player.turnSpeed = turnSpeedSetting;
     camera.snapNext = true;
+    stopNarrator();
     const fade = document.getElementById('fadingScreen');    // in case R was pressed mid-cutscene
     if (fade) fade.style.opacity = 0;
 }
@@ -191,6 +212,24 @@ function setupInput() {
     window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+        // title screen / opening cutscene (intro.js): Enter plays, Esc / E / Space / Enter skip the intro
+        if (game.phase === 'title') {
+            if (k === 'enter' && !e.repeat) startIntro(game, player, true);
+            return;
+        }
+        if (game.phase === 'intro') {
+            if (!e.repeat && ['escape', 'e', ' ', 'enter'].includes(k)) input.introSkip = true;
+            return;
+        }
+        // rune dial close-up (runes.js): keys pick and turn the dials instead of the usual actions
+        if (game.phase === 'dials') {
+            if (!e.repeat) {
+                if (k === 'e') input.interact = true;
+                else if (k === 'r') resetGame();
+                else input.dialKey = k;
+            }
+            return;
+        }
         if (!e.repeat) {
             if (k === 'e') input.interact = true;
             if (k === 'p') toggleCamera();
@@ -220,6 +259,8 @@ function setupInput() {
 
         input.clickX = Math.round(e.clientX - rect.left);
         input.clickY = Math.round(e.clientY - rect.top);
+        // a click on the canvas in the rune dial close-up: runes.js turns the dial under it
+        if (game.phase === 'dials' && e.target === canvas) input.dialClick = { x: input.clickX, y: input.clickY };
         if (game.phase === 'cave') {
         const aspect = canvas.width / canvas.height;
         const zoom = camera.currentZoom;
@@ -275,6 +316,17 @@ function setupInput() {
         resetGame();
         document.getElementById('win').style.display = 'none';
 });
+    document.getElementById('btn-dial-leave').addEventListener('click', () => { input.dialKey = 'escape'; });
+    // title screen buttons (intro.js)
+    document.getElementById('btn-play').addEventListener('click', () => startIntro(game, player, true));
+    document.getElementById('btn-play-skip').addEventListener('click', () => startIntro(game, player, false));
+    document.getElementById('btn-narrator').addEventListener('click', (e) => {
+        const on = e.target.dataset.on !== 'true';
+        e.target.dataset.on = on;
+        e.target.textContent = 'Narrator voice: ' + (on ? 'ON' : 'OFF');
+        setNarrator(on);
+    });
+    document.getElementById('btn-intro-skip').addEventListener('click', () => { input.introSkip = true; });
     document.getElementById('btn-again-secret').addEventListener('click', () => {
         resetGame();
         document.getElementById('secret-win').style.display = 'none';
@@ -325,6 +377,7 @@ function render(now) {
     const view = camera.viewMatrix();
     renderer.setView(view);
     renderer.setProjection(camera.projectionMatrix(aspect));
+    if (game.phase === 'dials') updateDialScreen(view, camera.projectionMatrix(aspect));
 
     // inside the mine: dark cave background, no stars
     const indoors = player.planet.interior && game.phase !== 'cave';
@@ -349,12 +402,13 @@ function render(now) {
     if (indoors) {
         renderer.setLight2(mineLightPos(player), [1.0, 0.75, 0.5]);    // warm "headlamp" in the mine
     } else if (game.doorLightPos) {
-        renderer.setLight2(game.doorLightPos, [1.0, 1.0, 1.0]); 
+        // the temple door only glows once the Planet 2 rune dials are solved (runes.js)
+        renderer.setLight2(game.doorLightPos, game.runes && game.runes.solved ? [1.0, 1.0, 1.0] : [0.15, 0.1, 0.05]);
     }
 
 
     // the Glorp Grotto's lamps and the secret-ending cutscene bring their own lights (secret.js)
-    const sl = secretLighting(game, player);
+    const sl = secretLighting(game, player) || introLighting(game);
     if (sl && sl.light) renderer.setLight(sl.light);
     renderer.setLightColor(sl && sl.color ? sl.color : [1.0, 0.95, 0.85]);
     if (sl && sl.light2) renderer.setLight2(sl.light2, sl.color2);
@@ -364,7 +418,8 @@ function render(now) {
     renderer.ambientScale = 1;
     player.draw(renderer, meshes, stack);
 
-    updateUI(game, scanParts(game, player), game.phase === 'secret' ? '???' : player.planet.name);
+    updateUI(game, scanParts(game, player), game.phase === 'secret' ? '???'
+        : (game.secret && game.secret.inRoom ? 'Glorp Grotto' : player.planet.name));
 
     syncInventoryToUI(game);
     updatePetNametag(view, camera.projectionMatrix(aspect)); 

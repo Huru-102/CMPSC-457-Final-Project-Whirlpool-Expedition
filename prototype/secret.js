@@ -1,13 +1,14 @@
 // secret.js
 // Planet 3 secret: the Glorp Grotto.
-//   1. A dark cave with four crystal lamps in front of it and four switches. Each switch is wired (you can
-//      see the cables) to its own lamp and the lamps next to it, so flipping one toggles up to three lamps
-//      ("lights out" puzzle). Light all four lamps to light up the cave.
-//   2. Cutscene, inside: the crystals flicker on and the cave turns out to be FULL of Glorps. They notice you,
-//      start chanting, and a tractor beam shines down from above.
-//   3. Cutscene, outside: a Glorp flying saucer is hovering over the cave and beams you up, then flies off.
-//   4. Secret ending screen.
-// Everything here is a state machine driven by game.secret.t (seconds since the puzzle was solved).
+//   1. A dark cave on Planet 3 with eyes blinking in its doorway. Walk into the doorway to enter the cave room.
+//   2. The room (a puzzle you walk around in): pitch dark except for whatever lamps are on. Four switches stand
+//      on the floor, wired by cables to four crystal lamps. Each switch flips its own lamp and the lamps next
+//      to it ("lights out" puzzle). Eyes blink in the dark all around you... Step on the glowing pad by the
+//      tunnel to go back outside.
+//   3. Light all four lamps -> cutscene: the crystals flicker on and the cave turns out to be FULL of Glorps.
+//      They notice you, start chanting, and a tractor beam pulls you up through the ceiling.
+//   4. Cutscene, outside: a Glorp flying saucer beams you aboard and flies off. Secret ending screen.
+// The cutscene is a state machine driven by game.secret.t (seconds since the puzzle was solved).
 // Transformations used: surface frames on the sphere (see renderer.js), rotate/translate/scale for every
 // part, hierarchical models (the Glorps from items.js, the saucer with a Glorp pilot), additive blending
 // for the light beams and the glass dome, and a scripted perspective camera (camera.js: target.eye/target.at).
@@ -15,6 +16,7 @@
 import { surfaceFrame, frameAt, material } from './renderer.js';
 import { drawPet, drawTopHat } from './items.js';
 import { makeObstacle, offsetDir } from './collision.js';
+import { fadeTeleport } from './quest.js';
 
 const nrm = (x, y, z) => normalize(vec3(x, y, z));
 
@@ -24,9 +26,14 @@ export const GROTTO_DIR = nrm(0.808, 0.577, 0.119);
 // a huge far-away sphere is an almost flat floor, and its `interior` flag gives a dark sky)
 const INSIDE_DIR = vec3(0, -1, 0);
 
-const SWITCH_X = [-1.8, -0.6, 0.6, 1.8];   // lamps and switches are in two rows in front of the cave
-const PYLON_Z = 2.95, LEVER_Z = 4.3, STAND_Z = 5.6;
+// ---- the cave room (local coordinates around INSIDE_DIR; +z is straight ahead as you walk in) ----
+const SWITCH_X = [-3.0, -1.2, 1.2, 3.0];    // switches and lamps line up in two rows
+const LEVER_Z = 2.6, LAMP_Z = 4.9;
+const ROOM_SPAWN_Z = -4.4, EXIT_PAD_Z = -5.6, MOUTH_Z = -7.0;
 const START_LAMPS = [false, true, false, true];   // solution: flip switches 2, 3 and 4
+// ---- outside on Planet 3 ----
+const DOOR_Z = 2.3;       // the dark doorway on the front of the mound
+const STAND_Z = 5.0;      // where the saucer picks you up in the ending
 
 // ---- cutscene timeline (seconds after solving) ----
 const T = {
@@ -108,27 +115,49 @@ export function setupSecret(game, planets) {
     const ref = Math.abs(cTowardB[1]) < 0.95 ? vec3(0, 1, 0) : vec3(1, 0, 0);
     const landing = normalize(add(cTowardB, mult(0.35, normalize(cross(ref, cTowardB)))));
 
-    // the cave mound: also its collision shape (a dome 2.35 wide, 1.7 tall, like the drawn rock)
+    // outside: the cave mound (also its collision shape: a dome 2.35 wide, 1.7 tall, like the drawn rock)
     const base = makeObstacle(GROTTO_DIR, { name: 'glorp grotto', fwd: landing, r: 2.35, height: 1.7, profile: 'dome' });
-    const standDir = offsetDir(base, 0, STAND_Z, R);
-    const standBase = makeObstacle(standDir, { fwd: base.az, r: 1, height: 1 });
-    const inBase = makeObstacle(INSIDE_DIR, { fwd: vec3(0, 0, 1), r: 1, height: 1 });
+    const standBase = makeObstacle(offsetDir(base, 0, STAND_Z, R), { fwd: base.az, r: 1, height: 1 });
+    game.obstacles[2].push(base);
 
-    const pylonDirs = SWITCH_X.map(x => offsetDir(base, x, PYLON_Z, R));
-    const leverDirs = SWITCH_X.map(x => offsetDir(base, x, LEVER_Z, R));
-    game.obstacles[2].push(base,
-        ...pylonDirs.map(d => makeObstacle(d, { name: 'lamp', r: 0.3, height: 1.25 })),
+    // inside: the room on the far side of the mine sphere
+    const inBase = makeObstacle(INSIDE_DIR, { fwd: vec3(0, 0, 1), r: 1, height: 1 });
+    const at = (x, z) => offsetDir(inBase, x, z, M.radius);
+    const leverDirs = SWITCH_X.map(x => at(x, LEVER_Z));
+    const lampDirs = SWITCH_X.map(x => at(x, LAMP_Z));
+    const walls = makeWalls();
+    game.obstacles[3].push(
+        ...walls.map(w => makeObstacle(at(w.r * Math.sin(radians(w.a)), w.r * Math.cos(radians(w.a))),
+                                       { name: 'grotto wall', r: 0.95 * w.sx, height: 1.45 * w.sy - 0.4, profile: 'dome' })),
+        ...lampDirs.map(d => makeObstacle(d, { name: 'lamp', r: 0.42, height: 1.4 })),
         ...leverDirs.map(d => makeObstacle(d, { name: 'switch', r: 0.14, height: 0.6 })));
 
+    // the Glorps of the reveal stand everywhere except right on the lamps
+    const crowd = makeCrowd().filter(g => !SWITCH_X.some(x => Math.hypot(g.x - x, g.z - LAMP_Z) < 1.0));
+
     game.secret = {
-        C, M, base, standBase, inBase, pylonDirs, leverDirs,
+        C, M, base, standBase, inBase, leverDirs, lampDirs,
+        doorDir: offsetDir(base, 0, DOOR_Z, R),
+        outsideSpot: offsetDir(base, 0, DOOR_Z + 1.5, R),
+        roomSpawn: at(0, ROOM_SPAWN_Z), exitPad: at(0, EXIT_PAD_Z),
         lamps: START_LAMPS.slice(),
         flash: [0, 0, 0, 0],
         levers: SWITCH_X.map(() => ({ on: false, anim: 0 })),
-        hinted: false, solved: false,
-        t: 0, inside: false, outside2: false, boarded: false, said: {},
-        crowd: makeCrowd(), walls: makeWalls(), clusters: makeClusters(), ring: makeRing(),
+        hinted: false, solved: false, inRoom: false, visits: 0, exitArmed: false,
+        t: 0, inside: false, placed: false, outside2: false, boarded: false, said: {},
+        crowd, walls, clusters: makeClusters(), ring: makeRing(), eyes: makeEyes(),
     };
+}
+
+// pairs of eyes blinking in the dark around the walls of the room (the Glorps, before the lights come on)
+function makeEyes() {
+    const out = [];
+    for (let i = 0; i < 16; i++) {
+        const a = 25 + i * 21 + (i % 3) * 7;
+        if (a > 155 && a < 205) continue;                 // not over the tunnel you came in by
+        out.push({ a, r: 6.1 - (i % 2) * 0.5, h: 0.35 + (i * 7 % 5) * 0.32, phase: i * 1.37 });
+    }
+    return out;
 }
 
 // the Glorps inside: rows on rising rock ledges all around you (a gap behind you for the camera)
@@ -189,14 +218,37 @@ export function updateSecret(game, player, dt, input) {
         l.anim += ((l.on ? 1 : 0) - l.anim) * Math.min(1, dt * 12);
         S.flash[i] = Math.max(0, S.flash[i] - dt * 2.5);
     }
-    if (S.solved || player.planet !== S.C) return;
+    if (S.solved) return;
 
-    const R = S.C.radius;
-    const d = arcLen(player.up, S.base.dir, R);
-    if (d < 7.5 && !S.hinted) {
-        S.hinted = true;
-        game.message = 'A dark cave... something is blinking inside. Light all four lamps!';
-        game.messageTime = 5;
+    // ---- outside, on Planet 3: walk into the doorway ----
+    if (player.planet === S.C) {
+        const R = S.C.radius;
+        const d = arcLen(player.up, S.base.dir, R);
+        if (d < 8 && !S.hinted) {
+            S.hinted = true;
+            game.message = 'A dark cave... something is blinking inside.';
+            game.messageTime = 4;
+        }
+        if (player.h < 0.8 && arcLen(player.up, S.doorDir, R) < 0.8) {
+            enterRoom(game, player);
+            return;
+        }
+        if (d < 6.5) game.prompt = 'A dark cave: walk into the doorway to go inside';
+        return;
+    }
+
+    // ---- in the cave room ----
+    if (!S.inRoom || player.planet !== S.M) return;
+    const R = S.M.radius;
+    const dPad = arcLen(player.up, S.exitPad, R);
+    if (dPad > 1.0) S.exitArmed = true;                  // step off the pad once before it works
+    if (S.exitArmed && dPad < 0.6 && player.onGround) {
+        fadeTeleport(game, player, S.C, S.outsideSpot, S.base.az, () => {
+            S.inRoom = false;
+            game.message = 'Back outside on Planet 3.';
+            game.messageTime = 2;
+        });
+        return;
     }
 
     let best = -1, bd = Infinity;
@@ -204,16 +256,34 @@ export function updateSecret(game, player, dt, input) {
         const dd = arcLen(player.up, dir, R);
         if (dd < bd) { bd = dd; best = i; }
     });
-
     if (bd < 0.9 && player.h < 0.5) {
         game.prompt = `Press <b>E</b> to flip switch ${best + 1}`;
         if (input.interact) {
             input.interact = false;               // used up: gameplay.js won't show "nothing to interact with"
             flipSwitch(game, best);
         }
-    } else if (d < 6.5) {
-        game.prompt = 'A dark cave: light all <b>4 lamps</b> with the switches. Follow the cables!';
+    } else if (dPad < 1.5) {
+        game.prompt = 'Exit: step on the glowing pad';
+    } else {
+        game.prompt = 'Light all <b>4 lamps</b>: each switch flips the lamps its cables lead to';
     }
+    if (input.interact) { input.interact = false; game.message = 'Walk up to a switch to flip it.'; game.messageTime = 2; }
+}
+
+function enterRoom(game, player) {
+    const S = game.secret;
+    S.inRoom = true;
+    S.exitArmed = false;
+    S.visits++;
+    fadeTeleport(game, player, S.M, S.roomSpawn, S.inBase.az, () => {
+        if (S.visits === 1) {
+            game.message = "It's pitch dark in here... four switches, four crystal lamps. And something is watching you.";
+            game.messageTime = 5;
+            // "Zeep Glorp!" from somewhere in the dark
+            const zeep = document.getElementById('zeepGlorpAudio');
+            if (zeep) { zeep.currentTime = 0; zeep.play().catch(() => {}); }
+        }
+    });
 }
 
 function flipSwitch(game, i) {
@@ -225,11 +295,13 @@ function flipSwitch(game, i) {
         S.flash[j] = 1;
     }
     if (S.lamps.every(Boolean)) {
+        // start the cutscene from the moment the room goes dark (the outside shot isn't needed any more)
         S.solved = true;
-        S.t = 0;
+        S.t = T.fadeIn1;
+        S.inside = true;
         game.phase = 'secret';
-        game.message = 'All four lamps are lit... the cave is glowing!';
-        game.messageTime = 3;
+        game.message = 'All four lamps are lit... and then everything goes dark.';
+        game.messageTime = 2.5;
     }
 }
 
@@ -261,7 +333,8 @@ export function updateSecretCutscene(game, player, dt, input) {
     if (fade) fade.style.opacity = black ? 1 : 0;
 
     // ---- shot 2: inside the cave ----
-    if (!S.inside && t >= T.inside) {
+    if (!S.placed && t >= T.inside) {
+        S.placed = true;
         S.inside = true;
         player.placeOn(S.M, S.inBase.dir, S.inBase.az);
         player.visible = true;
@@ -354,6 +427,17 @@ export function secretLighting(game, player) {
     const S = game.secret;
     if (!S) return null;
     const t = S.t;
+    // the cave room while you're solving the puzzle: dark, lit by your helmet lamp and the crystal lamps
+    if (game.phase !== 'secret' && S.inRoom && player.planet === S.M) {
+        const lit = S.lamps.filter(Boolean).length / 4;
+        return {
+            light: add(player.position, mult(2.2, player.up)),
+            color: [0.3, 0.29, 0.34],
+            light2: flatPt(S.M, S.inBase, 0, 1.8, LAMP_Z - 0.6),
+            color2: scaled(CYAN, 0.2 + 1.5 * lit),
+            ambient: 0.25 + 0.3 * lit,
+        };
+    }
     if (game.phase === 'secret' && S.inside && !S.outside2) {
         const r = smooth((t - T.reveal) / (T.revealEnd - T.reveal));
         const beam = smooth((t - T.beam) / 0.6);
@@ -369,9 +453,8 @@ export function secretLighting(game, player) {
         const beam = S.boarded ? 1 - smooth((t - T.board) / 0.6) : 1;
         return { light2: flatPt(S.C, S.standBase, 0, 2.5, 0), color2: scaled([0.5, 1.0, 0.6], 1.6 * beam) };
     }
-    if (player.planet === S.C || game.phase === 'secret') {
-        const lit = S.solved ? 1 : S.lamps.filter(Boolean).length / 8;
-        return { light2: flatPt(S.C, S.base, 0, 1.4, 3.4), color2: scaled(CYAN, 1.5 * lit) };
+    if (S.solved && player.planet === S.C) {
+        return { light2: flatPt(S.C, S.base, 0, 1.2, DOOR_Z + 1.0), color2: scaled(CYAN, 1.5) };
     }
     return null;
 }
@@ -385,16 +468,17 @@ export function drawSecret(renderer, meshes, textures, stack, game, time) {
     const S = game.secret;
     if (!S) return;
     drawGrotto(renderer, meshes, textures, stack, game, time);
-    if (game.phase !== 'secret') return;
-    if (S.inside && !S.outside2) drawInside(renderer, meshes, textures, stack, game, time);
-    if (S.outside2) drawAbduction(renderer, meshes, textures, stack, game, time);
+    const cutsceneInside = game.phase === 'secret' && S.inside && !S.outside2;
+    if (S.inRoom || cutsceneInside) drawRoom(renderer, meshes, textures, stack, game, time, cutsceneInside);
+    if (cutsceneInside) drawCrowd(renderer, meshes, textures, stack, game, time);
+    if (game.phase === 'secret' && S.outside2) drawAbduction(renderer, meshes, textures, stack, game, time);
 }
 
+// outside on Planet 3: the mound with its dark doorway
 function drawGrotto(renderer, meshes, textures, stack, game, time) {
     const S = game.secret, C = S.C, base = S.base;
-    const glow = S.solved ? smooth(S.t / 1.5) : 0;
+    const glow = S.solved ? 1 : 0;
 
-    // mound + a few boulders
     stack.load(standFrame(C, base, 0, 0, -0.3));
     part(renderer, stack, meshes.rock, ROCK(textures.rock), 0, 0, 0, 2.4, 2.0, 2.4);
     for (const [x, z, s] of [[-2.1, -0.6, 0.9], [2.2, -0.2, 0.75], [1.0, -2.0, 1.0], [-1.3, 1.6, 0.55]]) {
@@ -402,13 +486,11 @@ function drawGrotto(renderer, meshes, textures, stack, game, time) {
         part(renderer, stack, meshes.rock, ROCK(textures.rock, [0.3, 0.24, 0.36]), 0, 0, 0, s, 0.8 * s, 1.1 * s);
     }
 
-    // entrance: a dark doorway that glows once the cave is lit
-    const mouth = standFrame(C, base, 0, 0, 0);
-    stack.load(mouth);
+    // the doorway: dark (with eyes blinking in it) until the cave is lit, then it glows
+    stack.load(standFrame(C, base, 0, 0, 0));
     const ENTRANCE = material({ diffuse: [0.02, 0.02, 0.03], ambient: [0, 0, 0], specular: [0, 0, 0],
                                 emissive: scaled(CYAN, 0.9 * glow + 0.15 * glow * Math.sin(time * 6)) });
     part(renderer, stack, meshes.sphere, ENTRANCE, 0, 0.25, 2.12, 0.8, 0.75, 0.35);
-    // ...and something blinking in the dark
     if (!S.solved) {
         const EYE = material({ diffuse: [1, 1, 1], emissive: [0.9, 0.95, 0.85] });
         [[-0.3, 0.32], [0.28, 0.12], [0.02, 0.55]].forEach(([ex, ey], k) => {
@@ -417,62 +499,11 @@ function drawGrotto(renderer, meshes, textures, stack, game, time) {
             for (const side of [-1, 1]) part(renderer, stack, meshes.sphere, EYE, ex + side * 0.05, ey, 2.12 + 0.3, 0.032, 0.04, 0.02);
         });
     }
-
-    // lamps (crystal pylons)
-    for (let i = 0; i < 4; i++) {
-        const lit = S.lamps[i], f = S.flash[i];
-        const pulse = 0.55 + 0.15 * Math.sin(time * 3 + i);
-        const CRYSTAL = lit
-            ? material({ diffuse: CYAN, specular: [1, 1, 1], shininess: 80, emissive: scaled(CYAN, pulse + 0.6 * f) })
-            : material({ diffuse: [0.2, 0.22, 0.3], specular: [0.6, 0.6, 0.7], shininess: 60, emissive: scaled(CYAN, 0.5 * f) });
-        stack.load(standFrame(C, base, SWITCH_X[i], PYLON_Z, 0));
-        part(renderer, stack, meshes.rock, ROCK(textures.rock, [0.28, 0.25, 0.3]), 0, 0.06, 0, 0.36, 0.2, 0.36);
-        for (const [rx, tilt, ang, h] of [[0, 0, 0, 1.05], [0.14, 22, 70, 0.55], [0.14, -25, 230, 0.45]]) {
-            stack.push();
-                stack.mul(rotateY(ang));
-                stack.mul(translate(rx, 0.16, 0));
-                stack.mul(rotateZ(tilt));
-                stack.mul(scale(0.22, h, 0.22));
-                renderer.draw(meshes.crystal, stack.top, CRYSTAL);
-            stack.pop();
-        }
-    }
-
-    // cables: switch i -> lamps i-1, i, i+1 (glowing when that lamp is on)
-    for (let i = 0; i < 4; i++) {
-        for (let j = Math.max(0, i - 1); j <= Math.min(3, i + 1); j++) {
-            const CABLE = material({ diffuse: [0.1, 0.1, 0.12], specular: [0.2, 0.2, 0.2],
-                                     emissive: S.lamps[j] ? scaled(CYAN, 0.35) : [0, 0, 0] });
-            const x0 = SWITCH_X[i] + (j - i) * 0.1, z0 = LEVER_Z - 0.12, x1 = SWITCH_X[j] + (i - j) * 0.12, z1 = PYLON_Z + 0.3;
-            const yaw = yawToward(x0, z0, x1, z1), len = Math.hypot(x1 - x0, z1 - z0);
-            const N = 4;
-            for (let s = 0; s < N; s++) {
-                const k = (s + 0.5) / N;
-                stack.load(standFrame(C, base, lerp(x0, x1, k), lerp(z0, z1, k), 0.02, yaw));
-                part(renderer, stack, meshes.cube, CABLE, 0, 0, 0, 0.05, 0.04, len / N + 0.03);
-            }
-        }
-    }
-
-    // switches: a base with a lever that tilts toward the cave when ON
-    for (let i = 0; i < 4; i++) {
-        const l = S.levers[i];
-        stack.load(standFrame(C, base, SWITCH_X[i], LEVER_Z, 0));
-        part(renderer, stack, meshes.cube, DARKMETAL, 0, 0.08, 0, 0.36, 0.16, 0.28);
-        part(renderer, stack, meshes.cube, METAL, -0.14, 0.2, 0, 0.04, 0.14, 0.14);
-        part(renderer, stack, meshes.cube, METAL, 0.14, 0.2, 0, 0.04, 0.14, 0.14);
-        stack.push();
-            stack.mul(translate(0, 0.2, 0));
-            stack.mul(rotateX(lerp(35, -35, l.anim)));         // pivot: ON leans toward the lamps
-            part(renderer, stack, meshes.cube, METAL, 0, 0.2, 0, 0.05, 0.4, 0.05);
-            const KNOB = material({ diffuse: l.on ? [0.3, 1, 0.4] : [1, 0.3, 0.25], specular: [1, 1, 1], shininess: 60,
-                                    emissive: l.on ? [0.1, 0.45, 0.12] : [0.35, 0.06, 0.05] });
-            part(renderer, stack, meshes.sphere, KNOB, 0, 0.42, 0, 0.075, 0.075, 0.075);
-        stack.pop();
-    }
 }
 
-function drawInside(renderer, meshes, textures, stack, game, time) {
+// the cave room: walls, crystal clusters, the four lamps, switches and cables, the tunnel back out,
+// and eyes in the dark. During the cutscene the switches and cables are hidden (the Glorps stand there).
+function drawRoom(renderer, meshes, textures, stack, game, time, cutscene) {
     const S = game.secret, M = S.M, B = S.inBase, t = S.t;
 
     // cave walls
@@ -481,9 +512,9 @@ function drawInside(renderer, meshes, textures, stack, game, time) {
         stack.load(standFrame(M, B, w.r * Math.sin(radians(w.a)), w.r * Math.cos(radians(w.a)), -0.4, w.spin));
         part(renderer, stack, meshes.rock, WALL, 0, w.sy * 0.45, 0, w.sx, w.sy, w.sx);
     }
-    // crystal clusters, each switching on at its own time
+    // crystal clusters on the walls: dark until the reveal, then each switches on at its own time
     for (const c of S.clusters) {
-        const on = smooth((t - c.on) / 0.25) * (0.85 + 0.15 * Math.sin(time * 5 + c.a));
+        const on = cutscene ? smooth((t - c.on) / 0.25) * (0.85 + 0.15 * Math.sin(time * 5 + c.a)) : 0;
         const mat = material({ diffuse: scaled(c.color, 0.3 + 0.7 * on), specular: [1, 1, 1], shininess: 80,
                                emissive: scaled(c.color, 0.85 * on) });
         stack.load(standFrame(M, B, c.r * Math.sin(radians(c.a)), c.r * Math.cos(radians(c.a)), 0, c.a + 180));
@@ -497,6 +528,82 @@ function drawInside(renderer, meshes, textures, stack, game, time) {
             stack.pop();
         }
     }
+
+    // the tunnel you came in by: faint daylight on the back wall, and the exit pad in front of it
+    stack.load(standFrame(M, B, 0, MOUTH_Z, 0, 0));
+    part(renderer, stack, meshes.sphere, material({ diffuse: [0.1, 0.12, 0.16], emissive: [0.32, 0.4, 0.55] }), 0, 0.9, 0, 1.2, 1.4, 0.35);
+    if (!cutscene) {
+        stack.load(standFrame(M, B, 0, EXIT_PAD_Z, 0));
+        const p = 0.5 + 0.2 * Math.sin(time * 3);
+        part(renderer, stack, meshes.sphere, material({ diffuse: [0.3, 0.4, 0.5], emissive: [0.25 * p, 0.45 * p, 0.6 * p] }), 0, 0, 0, 0.6, 0.03, 0.6);
+    }
+
+    // lamps: big crystals on rock pedestals
+    for (let i = 0; i < 4; i++) {
+        const lit = S.lamps[i], f = S.flash[i];
+        const pulse = 0.55 + 0.15 * Math.sin(time * 3 + i);
+        const CRYSTAL = lit
+            ? material({ diffuse: CYAN, specular: [1, 1, 1], shininess: 80, emissive: scaled(CYAN, pulse + 0.6 * f) })
+            : material({ diffuse: [0.2, 0.22, 0.3], specular: [0.6, 0.6, 0.7], shininess: 60, emissive: scaled(CYAN, 0.5 * f) });
+        stack.load(standFrame(M, B, SWITCH_X[i], LAMP_Z, 0));
+        part(renderer, stack, meshes.rock, ROCK(textures.rock, [0.28, 0.25, 0.3]), 0, 0.15, 0, 0.5, 0.35, 0.5);
+        for (const [rx, tilt, ang, h] of [[0, 0, 0, 1.4], [0.18, 22, 70, 0.75], [0.18, -25, 230, 0.6]]) {
+            stack.push();
+                stack.mul(rotateY(ang));
+                stack.mul(translate(rx, 0.38, 0));
+                stack.mul(rotateZ(tilt));
+                stack.mul(scale(0.3, h, 0.3));
+                renderer.draw(meshes.crystal, stack.top, CRYSTAL);
+            stack.pop();
+        }
+    }
+
+    if (!cutscene) {
+        // cables: switch i -> lamps i-1, i, i+1 (glowing when that lamp is on)
+        for (let i = 0; i < 4; i++) {
+            for (let j = Math.max(0, i - 1); j <= Math.min(3, i + 1); j++) {
+                const CABLE = material({ diffuse: [0.1, 0.1, 0.12], specular: [0.2, 0.2, 0.2],
+                                         emissive: S.lamps[j] ? scaled(CYAN, 0.45) : [0.02, 0.02, 0.03] });
+                const x0 = SWITCH_X[i] + (j - i) * 0.1, z0 = LEVER_Z + 0.12, x1 = SWITCH_X[j] + (i - j) * 0.15, z1 = LAMP_Z - 0.45;
+                const yaw = yawToward(x0, z0, x1, z1), len = Math.hypot(x1 - x0, z1 - z0);
+                const N = 5;
+                for (let k = 0; k < N; k++) {
+                    const u = (k + 0.5) / N;
+                    stack.load(standFrame(M, B, lerp(x0, x1, u), lerp(z0, z1, u), 0.02, yaw));
+                    part(renderer, stack, meshes.cube, CABLE, 0, 0, 0, 0.06, 0.04, len / N + 0.03);
+                }
+            }
+        }
+        // switches: a base with a lever that tilts toward the lamps when ON (yaw 180: you face them from the front)
+        for (let i = 0; i < 4; i++) {
+            const l = S.levers[i];
+            stack.load(standFrame(M, B, SWITCH_X[i], LEVER_Z, 0, 180));
+            part(renderer, stack, meshes.cube, DARKMETAL, 0, 0.08, 0, 0.36, 0.16, 0.28);
+            part(renderer, stack, meshes.cube, METAL, -0.14, 0.2, 0, 0.04, 0.14, 0.14);
+            part(renderer, stack, meshes.cube, METAL, 0.14, 0.2, 0, 0.04, 0.14, 0.14);
+            stack.push();
+                stack.mul(translate(0, 0.2, 0));
+                stack.mul(rotateX(lerp(35, -35, l.anim)));
+                part(renderer, stack, meshes.cube, METAL, 0, 0.2, 0, 0.05, 0.4, 0.05);
+                const KNOB = material({ diffuse: l.on ? [0.3, 1, 0.4] : [1, 0.3, 0.25], specular: [1, 1, 1], shininess: 60,
+                                        emissive: l.on ? [0.1, 0.45, 0.12] : [0.35, 0.06, 0.05] });
+                part(renderer, stack, meshes.sphere, KNOB, 0, 0.42, 0, 0.075, 0.075, 0.075);
+            stack.pop();
+        }
+        // eyes blinking in the dark (the Glorps are watching...)
+        const EYE = material({ diffuse: [1, 1, 1], emissive: [0.9, 0.95, 0.85] });
+        for (const e of S.eyes) {
+            const cyc = (time * 0.5 + e.phase) % 3.6;
+            if (cyc > 2.0 || (cyc > 1.0 && cyc < 1.1)) continue;
+            stack.load(standFrame(M, B, e.r * Math.sin(radians(e.a)), e.r * Math.cos(radians(e.a)), e.h, e.a + 180));
+            for (const side of [-1, 1]) part(renderer, stack, meshes.sphere, EYE, side * 0.07, 0, 0, 0.045, 0.06, 0.03);
+        }
+    }
+}
+
+// the reveal: the Glorp crowd, the Elder Glorp and the tractor beam
+function drawCrowd(renderer, meshes, textures, stack, game, time) {
+    const S = game.secret, M = S.M, B = S.inBase, t = S.t;
 
     // the Glorps: idle and looking around in the dark, then they notice you (turn to face you),
     // hop excitedly, and finally all chant in sync

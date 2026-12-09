@@ -25,6 +25,9 @@ export class Camera {
         // scripted shots (secret.js cutscene) give the eye and look-at points directly, in perspective
         if (target.eye) { desiredEye = target.eye; desiredAt = target.at ?? target.pos; }
         this.forcePerspective = !!target.perspective;
+        // ...or a fixed orthographic close-up (the rune dials in runes.js: looks almost 2D)
+        this.forceOrtho = !!target.ortho;
+        if (target.ortho) z = target.orthoZoom;
 
         // 2nd-person view: the camera stands IN FRONT of the player, a bit above head height,
         // and looks back at the astronaut's face. It turns with the player, so W walks toward the screen.
@@ -49,7 +52,7 @@ export class Camera {
 
     projectionMatrix(aspect) {
         const z = this.currentZoom;
-        return this.useOrtho && !this.forcePerspective
+        return (this.useOrtho || this.forceOrtho) && !this.forcePerspective
             ? ortho(-z * aspect, z * aspect, -z, z, 0.1, 300)
             : perspective(50, aspect, 0.1, 300);
     }
