@@ -20,33 +20,141 @@ const CRASH = 13.0;         // ship hits the ground
 const PLAYER_OUT = 15.6;    // you jump out of the wreck
 const BLEND = 19.5;         // camera starts gliding into the game view
 
-// narration: [start time, line]. Kept short so each one finishes before the next starts.
+// narration: [start time, line, delivery]. Delivery = how the narrator says it: rate (speed) and pitch.
+// The times are when each line *may* start: if the narrator is still talking, the cutscene slows down
+// (slow motion) until the previous line is finished, so no line is ever cut off or skipped.
 const LINES = [
-    [0.5,  'Beyond the known stars lies the Whirlpool: three worlds no one has ever charted.'],
-    [5.7,  'Warning! Meteor strike!'],
-    [7.2,  'The blast tears three parts off your ship!'],
-    [10.4, 'With no power, you fall toward the nearest planet...'],
-    [15.6, 'You survived! Find the three lost parts, fix your ship, and escape the Whirlpool.'],
+    [0.4,  'Beyond the known stars... lies the Whirlpool. Three worlds no one has ever charted.',
+           { rate: 0.88, pitch: 0.9 }],                                   // calm, mysterious
+    [5.7,  'Warning! Meteor strike!', { rate: 1.12, pitch: 1.05 }],      // alarm
+    [7.2,  'The blast tears three parts off your ship!', { rate: 1.04, pitch: 0.95 }],  // urgent
+    [10.4, 'With no power... you fall toward the nearest planet.', { rate: 0.84, pitch: 0.82 }],   // grave
+    [15.6, 'You survived. Now find the three lost parts, fix your ship... and escape the Whirlpool.',
+           { rate: 0.92, pitch: 0.95 }],                                  // hopeful
 ];
+
+// Recorded narration (optional): put one audio file per line in prototype/Audio/narration/ and list them here,
+// e.g. ['Audio/narration/line1.mp3', ..., 'Audio/narration/line5.mp3']. Listed files play instead of the
+// browser's voice (the subtitles stay the same). Empty = use the browser's text-to-speech.
+const RECORDED = [];
+const recorded = RECORDED.map(src => { const a = new Audio(src); a.preload = 'auto'; return a; });
 
 let narratorOn = true;
 export function setNarrator(on) { narratorOn = on; if (!on) stopNarrator(); }
-export function stopNarrator() { if (window.speechSynthesis) window.speechSynthesis.cancel(); }
+export function stopNarrator() {
+    stopSiren(0.15);
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    for (const a of recorded) { a.pause(); a.currentTime = 0; }
+    live.clear();
+}
 
-function speak(text) {
-    if (!narratorOn || !window.speechSynthesis) return;
-    const u = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    // a calm English voice if there is one (names differ between Windows / Mac / Chrome)
-    u.voice = voices.find(v => /en-GB/i.test(v.lang) && /male|daniel|george|ryan/i.test(v.name))
-           || voices.find(v => /en-GB/i.test(v.lang))
-           || voices.find(v => /^en/i.test(v.lang)) || null;
-    u.rate = 0.95; u.pitch = 0.85; u.volume = 1;
-    window.speechSynthesis.speak(u);
+// Is the narrator still talking? `live` holds the pieces being spoken (holding on to them also stops
+// Chrome from garbage-collecting an utterance mid-sentence, which can skip its end event).
+// `busyUntil` is a safety limit in case a browser never reports that a piece finished.
+const live = new Set();
+let busyUntil = 0;
+function narratorBusy() {
+    if (!narratorOn) return false;
+    if (recorded.some(a => !a.paused && !a.ended)) return true;
+    return live.size > 0 && performance.now() < busyUntil;
+}
+
+// The most natural voice this browser has. Best: Microsoft Edge's "Natural" (neural) voices, which sound
+// like a real narrator. Then voices installed on the computer (e.g. Microsoft George on Windows). Last:
+// Chrome's online "Google" voices, which can go silent if the connection hiccups.
+function pickVoice() {
+    const voices = window.speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const natural = voices.filter(v => /natural|neural/i.test(v.name));
+    const local = voices.filter(v => v.localService);
+    const male = /ryan|thomas|guy|christopher|andrew|brian|davis|eric|roger|steffan|george|daniel|david|male/i;
+    const pick = (list) => list.find(v => /en-GB/i.test(v.lang) && male.test(v.name))
+                        || list.find(v => /en-US/i.test(v.lang) && male.test(v.name))
+                        || list.find(v => /en-GB/i.test(v.lang)) || list[0];
+    return pick(natural) || pick(local) || pick(voices) || null;
+}
+if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = () => {};   // makes Chrome load its voice list early
+
+function speakLine(i) {
+    if (!narratorOn) return;
+    const [, text, d] = LINES[i];
+    if (recorded[i]) {                                   // a recorded clip for this line
+        recorded[i].currentTime = 0;
+        recorded[i].play().catch(e => console.warn('Narration clip error:', e.message));
+        return;
+    }
+    if (!window.speechSynthesis) return;
+    const synth = window.speechSynthesis;
+    synth.resume();
+    const voice = pickVoice();
+    // Say it in pieces split at the punctuation: each piece is its own utterance, so there's a short dramatic
+    // pause between them, and the pitch starts a little higher and falls on the last piece, like a sentence.
+    const pieces = text.split(/(?<=\.\.\.|[.!?:])\s+/).filter(Boolean);
+    pieces.forEach((piece, k) => {
+        const u = new SpeechSynthesisUtterance(piece);
+        u.voice = voice;
+        u.rate = d.rate;
+        u.pitch = d.pitch + (k === 0 ? 0.05 : 0) - (k === pieces.length - 1 && pieces.length > 1 ? 0.05 : 0);
+        u.volume = 1;
+        u.onend = () => live.delete(u);
+        u.onerror = (e) => { live.delete(u); console.warn('Narrator voice error:', e.error, '| voice:', voice ? voice.name : 'default'); };
+        live.add(u);
+        synth.speak(u);
+    });
+    // safety limit: about 0.45 s per word at normal speed, plus the pauses, plus a little slack
+    const words = text.split(/\s+/).length;
+    busyUntil = Math.max(busyUntil, performance.now()) + 1000 * (words * 0.45 / d.rate + pieces.length * 0.4 + 1.5);
 }
 
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const lerp = (a, b, k) => a + (b - a) * k;
+
+// ---------------- the alarm siren (Web Audio, no sound file needed) ----------------
+// A sawtooth tone whose pitch is swept up and down by a slow sine wave (an LFO: low-frequency oscillator),
+// 500 -> 1200 Hz about once a second: the classic "wailing" alarm. A low-pass filter takes the harsh edge
+// off, and the volume fades in and out so it doesn't click.
+let audioCtx = null, siren = null;
+function getAudio() {
+    if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+}
+function startSiren() {
+    const ctx = getAudio();
+    if (!ctx || siren) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 850;                       // center pitch
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.9;                       // about one wail per second
+    const sweep = ctx.createGain();
+    sweep.gain.value = 350;                          // +-350 Hz around the center
+    lfo.connect(sweep).connect(osc.frequency);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 2200;
+    const volume = ctx.createGain();
+    volume.gain.setValueAtTime(0, now);
+    volume.gain.linearRampToValueAtTime(0.07, now + 0.3);   // quiet enough to hear the narrator over it
+    osc.connect(filter).connect(volume).connect(ctx.destination);
+    osc.start(now);
+    lfo.start(now);
+    siren = { osc, lfo, volume };
+}
+function stopSiren(fade) {
+    if (!siren || !audioCtx) return;
+    const s = siren, now = audioCtx.currentTime;
+    siren = null;
+    s.volume.gain.cancelScheduledValues(now);
+    s.volume.gain.setValueAtTime(s.volume.gain.value, now);
+    s.volume.gain.linearRampToValueAtTime(0, now + fade);
+    s.osc.stop(now + fade + 0.05);
+    s.lfo.stop(now + fade + 0.05);
+}
 
 // ---------------- setup / start ----------------
 // world: { A, B, C, shipDir, shipFwd, landingDir, awayDir } from gameplay.js
@@ -70,6 +178,11 @@ export function setupIntro(game, world) {
 export function startIntro(game, player, playIntro) {
     const I = game.intro;
     stopNarrator();
+    getAudio();         // browsers only allow sound after a click: create the audio context now (Play was clicked)
+    if (narratorOn && window.speechSynthesis) {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.getVoices();
+    }
     const music = document.getElementById('audiopapkin-ambient-soundscapes-003-space-atmosphere-303242');
     if (music && music.paused) music.play().catch(() => {});
     if (!playIntro) { finishIntro(game, player); return; }
@@ -80,7 +193,8 @@ export function startIntro(game, player, playIntro) {
 
 function finishIntro(game, player) {
     const I = game.intro;
-    stopNarrator();
+    // (no stopNarrator here: when the intro ends on its own the last line is allowed to finish;
+    //  skipping stops the voice in updateIntro, and startIntro stops it before starting)
     I.hideWreck = false; I.ship = null; I.flash = 0; I.alarm = 0; I.subtitle = '';
     player.placeOn(I.world.A, I.world.landingDir, I.world.awayDir);
     player.visible = true;
@@ -115,20 +229,25 @@ function shipPose(I, t) {
 export function updateIntro(game, player, dt, input) {
     const I = game.intro;
     if (game.phase === 'title') { I.t += dt; input.interact = false; return; }
-    if (input.introSkip) { input.introSkip = false; I.skipped = true; finishIntro(game, player); return; }
+    if (input.introSkip) { input.introSkip = false; I.skipped = true; stopNarrator(); finishIntro(game, player); return; }
     input.interact = false;
-    I.t += dt;
+
+    // The cutscene waits for the narrator: when the next line is due (or the intro is about to end) but the
+    // previous line is still being spoken, time runs in slow motion until the narrator is done.
+    const nextAt = I.said < LINES.length ? LINES[I.said][0] : END;
+    const waiting = I.t + dt >= nextAt && narratorBusy();
+    I.t += waiting ? dt * 0.15 : dt;
     const t = I.t;
 
-    // narrator + subtitles
-    while (I.said < LINES.length && t >= LINES[I.said][0]) {
+    // narrator + subtitles: start the next line once it's due and the narrator is free
+    if (I.said < LINES.length && t >= LINES[I.said][0] && !narratorBusy()) {
         I.subtitle = LINES[I.said][1];
-        I.subtitleTime = I.said + 1 < LINES.length ? LINES[I.said + 1][0] - t : 6;
-        speak(LINES[I.said][1]);
+        I.subtitleTime = 3;
+        speakLine(I.said);
         I.said++;
     }
     I.subtitleTime -= dt;
-    if (I.subtitleTime <= 0) I.subtitle = '';
+    if (I.subtitleTime <= 0 && !narratorBusy()) I.subtitle = '';    // subtitles stay while it's being said
 
     // the ship
     if (t < CRASH) {
@@ -175,6 +294,9 @@ export function updateIntro(game, player, dt, input) {
     I.dust = I.dust.filter(d => d.life > 0);
     I.flash = Math.max(0, I.flash - dt * 1.6);
     I.alarm = t > HIT - 0.2 && t < CRASH ? 0.5 + 0.5 * Math.sin(t * 9) : Math.max(0, I.alarm - dt * 2);
+    // the siren wails from the meteor strike until the crash, then fades out
+    if (t > HIT - 0.2 && t < CRASH) startSiren();
+    if (t >= CRASH) stopSiren(1.2);
 
     // you jump out of the wreck: an arc from the cockpit down to the ground beside the ship
     if (t >= PLAYER_OUT) {
@@ -185,7 +307,7 @@ export function updateIntro(game, player, dt, input) {
         player.visible = true;
     }
 
-    if (t >= END) finishIntro(game, player);
+    if (t >= END && I.said >= LINES.length) finishIntro(game, player);
 }
 
 // ---------------- camera ----------------
