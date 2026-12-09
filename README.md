@@ -122,6 +122,9 @@ How it works:
 How is works:
 - tracking time as soon as loading is complete and presented using html and css on the top right of the canvas, and once you escape the ongoing time recording stops and then it outputs how long it took for the user to escape, in seconds. 
 
+## favicon icon
+- added to browser tab implemented using a simple line of html to make the tab browser look more polished
+
 AI USAGE
 -----------------
 AI was used in the creation of the readme as well as comments.
