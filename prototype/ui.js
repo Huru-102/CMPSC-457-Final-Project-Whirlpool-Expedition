@@ -99,6 +99,15 @@ export function updateUI(game, scan, planetName) {
     msg.style.display = game.messageTime > 0 ? 'block' : 'none';
     setText('message', game.message);
 
+    // travel banner ("TO PLANET 2 ...") at the top; moves down below a message when one is showing
+    const hint = game.phase === 'explore' ? game.travelHint : null;
+    const banner = $('travel-hint');
+    banner.style.display = hint ? 'block' : 'none';
+    if (hint) {
+        setText('travel-hint', `<span class="th-title">&#10148; ${hint.title}</span><span class="th-detail">${hint.detail}</span>`);
+        banner.style.top = game.messageTime > 0 ? '66px' : '14px';
+    }
+
     const prompt = $('prompt');
     let t = null;
     if (game.phase === 'explore' && game.prompt) {
