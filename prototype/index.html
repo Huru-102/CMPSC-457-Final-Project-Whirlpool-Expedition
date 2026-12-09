@@ -205,6 +205,36 @@ void main()
                    transition: top 0.25s; white-space: nowrap; }
     #travel-hint .th-title { display: block; font-size: 19px; font-weight: bold; letter-spacing: 0.08em; color: #bfeaff; }
     #travel-hint .th-detail { display: block; font-size: 13px; opacity: 0.85; margin-top: 2px; }
+    /* title screen + opening cutscene (intro.js) */
+    #title-screen { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center;
+                    background: radial-gradient(ellipse at center, rgba(5, 0, 20, 0.25) 0%, rgba(5, 0, 20, 0.85) 75%); color: #fff; text-align: center; }
+    #title-screen h1 { font-size: 64px; margin: 0; letter-spacing: 0.12em; color: #e9e2ff;
+                       text-shadow: 0 0 18px #8f6bff, 0 0 42px rgba(110, 80, 255, 0.6); }
+    #title-screen .tagline { font-size: 18px; letter-spacing: 0.08em; opacity: 0.85; margin: 10px 0 34px; }
+    #title-screen button { font: inherit; cursor: pointer; border-radius: 8px; }
+    #btn-play { font-size: 26px !important; font-weight: bold; padding: 12px 56px; color: #fff; background: #5a3fd6;
+                border: 2px solid #b8a4ff; box-shadow: 0 0 22px rgba(143, 107, 255, 0.7); letter-spacing: 0.1em; }
+    #btn-play:hover { background: #6d52ef; }
+    #title-screen .row2 { margin-top: 16px; display: flex; gap: 12px; }
+    #title-screen .row2 button { padding: 6px 16px; font-size: 14px; color: #ddd; background: rgba(20, 14, 50, 0.8); border: 1px solid #6f5cc4; }
+    #title-screen .credits { position: absolute; bottom: 18px; font-size: 12px; opacity: 0.6; }
+    #intro-overlay { position: fixed; inset: 0; z-index: 40; display: none; pointer-events: none; }
+    #intro-alarm { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(255, 0, 0, 0) 40%, rgba(255, 20, 20, 0.9) 100%); }
+    #intro-flash { position: absolute; inset: 0; opacity: 0; background: #fff; }
+    #intro-subs { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); max-width: 80%; padding: 10px 22px;
+                  font-size: 22px; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 8px; text-align: center;
+                  transition: opacity 0.3s; text-shadow: 0 1px 3px #000; }
+    #intro-letterbox-top, #intro-letterbox-bottom { position: absolute; left: 0; right: 0; height: 7vh; background: #000; }
+    #intro-letterbox-top { top: 0; } #intro-letterbox-bottom { bottom: 0; }
+    #btn-intro-skip { position: absolute; right: 22px; bottom: 9vh; pointer-events: auto; cursor: pointer; font-size: 14px; padding: 6px 14px;
+                      color: #ddd; background: rgba(0, 0, 0, 0.6); border: 1px solid #888; border-radius: 6px; }
+    /* rune dial close-up (runes.js) */
+    #dial-ui { bottom: 22px; left: 50%; transform: translateX(-50%); display: none; text-align: center; z-index: 5;
+               padding: 10px 22px; border: 2px solid #7ff0e0; box-shadow: 0 0 18px rgba(127, 240, 224, 0.3); }
+    #dial-ui .dial-title { font-size: 17px; font-weight: bold; letter-spacing: 0.06em; color: #bffff4; }
+    #dial-ui .dial-keys { font-size: 13px; opacity: 0.85; margin: 4px 0; }
+    #dial-ui #dial-clues { font-size: 14px; color: #ffe9a8; margin-bottom: 6px; }
+    #dial-ui button { background: #1d4a45; color: #fff; border: 1px solid #7ff0e0; border-radius: 5px; padding: 4px 14px; cursor: pointer; }
     #prompt { bottom: 175px; left: 50%; transform: translateX(-50%); font-size: 15px; display: none; border-color: #c8a040; }
     #win { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; padding: 24px 36px; display: none; font-size: 18px; }
     #win h2 { margin-top: 0; }
@@ -290,6 +320,31 @@ void main()
 
     <div id="message" class="panel"></div>
     <div id="travel-hint" class="panel"></div>
+    <!-- title screen + opening cutscene (intro.js) -->
+    <div id="title-screen">
+        <h1>WHIRLPOOL EXPEDITION</h1>
+        <div class="tagline">Crash-landed. Three lost parts. Three strange worlds.</div>
+        <button id="btn-play">&#9654; PLAY</button>
+        <div class="row2">
+            <button id="btn-narrator" data-on="true">Narrator voice: ON</button>
+            <button id="btn-play-skip">Play without intro</button>
+        </div>
+        <div class="credits">CMPSC 457 Final Project &middot; WebGL 2 &middot; Press Enter to play</div>
+    </div>
+    <div id="intro-overlay">
+        <div id="intro-alarm"></div>
+        <div id="intro-flash"></div>
+        <div id="intro-letterbox-top"></div>
+        <div id="intro-letterbox-bottom"></div>
+        <div id="intro-subs"></div>
+        <button id="btn-intro-skip">Skip intro &#9656;&#9656; (Esc)</button>
+    </div>
+    <div id="dial-ui" class="panel">
+        <div class="dial-title">RUNE DIALS &nbsp;-&nbsp; dial <span id="dial-selected">II</span> selected</div>
+        <div class="dial-keys"><b>Click</b> a dial or press <b>&uarr;</b> / <b>E</b> to turn it &nbsp;&middot;&nbsp; <b>&darr;</b> turns it back &nbsp;&middot;&nbsp; <b>&larr; &rarr;</b> pick a dial &nbsp;&middot;&nbsp; <b>Esc</b> step away</div>
+        <div id="dial-clues"></div>
+        <button id="btn-dial-leave">Step away</button>
+    </div>
     <div id="prompt" class="panel"></div>
 
     <div id="win" class="panel">
