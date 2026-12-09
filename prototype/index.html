@@ -53,6 +53,11 @@
     <source src = "liftOff.mp3" type = "audio/mpeg">
 </audio>
 
+<!-- "Zeep Glorp": plays when the secret-ending cutscene enters the Glorp Grotto (secret.js) -->
+<audio id="zeepGlorpAudio" preload="auto">
+    <source src="Audio/zeepGlorp.mp3" type="audio/mpeg">
+</audio>
+
 <style>
     #fadingScreen {
         position: fixed;
@@ -194,6 +199,12 @@ void main()
     #controls button:hover { background: #3d33a0; }
     #controls .keys { font-size: 12px; opacity: 0.75; margin-bottom: 6px; }
     #message { top: 14px; left: 50%; transform: translateX(-50%); font-size: 16px; display: none; }
+    /* travel banner: "TO PLANET 2 - climb the volcano..." (signs.js / ui.js) */
+    #travel-hint { top: 14px; left: 50%; transform: translateX(-50%); display: none; text-align: center; z-index: 4;
+                   padding: 8px 22px; border: 2px solid #6fd3ff; box-shadow: 0 0 18px rgba(111, 211, 255, 0.35);
+                   transition: top 0.25s; white-space: nowrap; }
+    #travel-hint .th-title { display: block; font-size: 19px; font-weight: bold; letter-spacing: 0.08em; color: #bfeaff; }
+    #travel-hint .th-detail { display: block; font-size: 13px; opacity: 0.85; margin-top: 2px; }
     #prompt { bottom: 175px; left: 50%; transform: translateX(-50%); font-size: 15px; display: none; border-color: #c8a040; }
     #win { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; padding: 24px 36px; display: none; font-size: 18px; }
     #win h2 { margin-top: 0; }
@@ -278,6 +289,7 @@ void main()
     </div>
 
     <div id="message" class="panel"></div>
+    <div id="travel-hint" class="panel"></div>
     <div id="prompt" class="panel"></div>
 
     <div id="win" class="panel">
