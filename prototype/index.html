@@ -184,11 +184,12 @@ void main()
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; color: #e8e6ff; }
     body { background: transparent; }    /* (html stays black) the body's own background would paint over #space-bg */
     #gl-canvas { display: block; width: 100vw; height: 100vh; position: relative; z-index: 0; }
-    /* space background photo, behind the (transparent) WebGL canvas. It's 160% of the screen so main.js can shift
-       it a little as the camera turns (parallax) without ever showing an edge. */
+    /* space background: the team's hand-drawn galaxy (textures/Galaxy_Background.png), behind the (transparent)
+       WebGL canvas. It's 160% of the screen so main.js can shift it a little as the camera turns (parallax)
+       without ever showing an edge. */
     #space-bg { position: fixed; left: -30%; top: -30%; width: 160%; height: 160%; z-index: -1; pointer-events: none;
-                background: #02000a url('textures/space_background.jpg') center / cover no-repeat;
-                filter: brightness(0.8); will-change: transform; }
+                background: #02000a url('textures/Galaxy_Background.png') center / cover no-repeat;
+                will-change: transform; }
     .panel { position: absolute; background: rgba(10, 8, 30, 0.75); border: 1px solid #4a3f8a; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
     #hud { top: 12px; left: 12px; width: 280px; }
     #hud h1 { font-size: 17px; margin: 0 0 6px 0; }
