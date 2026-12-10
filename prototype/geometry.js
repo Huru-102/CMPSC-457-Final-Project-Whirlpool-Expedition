@@ -430,5 +430,3 @@ export function makeHullTexture(gl, size = 128) {
     }
     return uploadTexture(gl, size, data);
 }
-
-

@@ -34,6 +34,7 @@ export function createRenderer(gl) {
             texture:      u("uTexture"),
             texScale:     u("uTexScale"),
             pointMode:    u("uPointMode"),
+            unlit:        u("uUnlit"),
         },
         view: mat4(),
         projection: mat4(),
@@ -74,6 +75,7 @@ export function createRenderer(gl) {
         gl.uniform1f(r.loc.shininess, m.shininess);
         gl.uniform3fv(r.loc.emissive, m.emissive);
         gl.uniform2fv(r.loc.texScale, m.texScale);
+        gl.uniform1i(r.loc.unlit, m.unlit ? 1 : 0);       // material({ unlit: true }): no lighting (sky sphere)
         if (m.texture) {
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, m.texture);

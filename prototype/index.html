@@ -127,6 +127,7 @@ uniform sampler2D uTexture;
 uniform vec2 uTexScale;
 
 uniform bool uPointMode;     // true when drawing the gl.POINTS starfield
+uniform bool uUnlit;         // true for the sky sphere: show the texture as-is, no lighting
 
 out vec4 fColor;
 
@@ -142,6 +143,12 @@ void main()
 
     vec3 base = uDiffuse;
     if (uUseTexture) base *= texture(uTexture, vTexCoord * uTexScale).rgb;
+    if (uUnlit) {
+        // sky sphere: fade to dark near the two poles, where a photo wrapped on a sphere pinches into streaks
+        float pole = min(vTexCoord.y, 1.0 - vTexCoord.y);
+        fColor = vec4(base * smoothstep(0.02, 0.16, pole), 1.0);
+        return;
+    }
 
     vec3 N = normalize(vNormalEye);
     vec3 V = normalize(-vPosEye);
@@ -182,14 +189,7 @@ void main()
 
 <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; color: #e8e6ff; }
-    body { background: transparent; }    /* (html stays black) the body's own background would paint over #space-bg */
     #gl-canvas { display: block; width: 100vw; height: 100vh; position: relative; z-index: 0; }
-    /* space background: the team's hand-drawn galaxy (textures/Galaxy_Background.png), behind the (transparent)
-       WebGL canvas. It's 160% of the screen so main.js can shift it a little as the camera turns (parallax)
-       without ever showing an edge. */
-    #space-bg { position: fixed; left: -30%; top: -30%; width: 160%; height: 160%; z-index: -1; pointer-events: none;
-                background: #02000a url('textures/Galaxy_Background.png') center / cover no-repeat;
-                will-change: transform; }
     .panel { position: absolute; background: rgba(10, 8, 30, 0.75); border: 1px solid #4a3f8a; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
     #hud { top: 12px; left: 12px; width: 280px; }
     #hud h1 { font-size: 17px; margin: 0 0 6px 0; }
@@ -280,7 +280,6 @@ void main()
 </head>
 
 <body>
-    <div id="space-bg"></div>
     <canvas id="gl-canvas"></canvas>
 
     <div id="inventory-bar">

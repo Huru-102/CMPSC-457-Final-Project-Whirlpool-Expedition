@@ -33,6 +33,7 @@ const TEXTURE_FILES = {
     TempleWall: 'textures/Temple_Wall_repeat.png',
     CastleWall: 'textures/FinalCastle_texture.png',
     cloud: 'textures/Cloud_texture.png',
+    sky: 'textures/purple_galaxy.jpg',     // the space photo on the inside of the sky sphere (drawSky)
 };
 
 function textureFor(name, makeGenerated) {
@@ -74,6 +75,7 @@ window.onload = function init() {
     // Each texture uses the image from TEXTURE_FILES if one is set, otherwise the generated one.
     textures = {
         planet: textureFor('planet', () => G.makeRockTexture(gl)),
+        sky:    textureFor('sky', () => G.makeRockTexture(gl)),
         planet2: textureFor('planet2', () => G.makeRockTexture(gl)),
         planet3: textureFor('planet3', () => G.makeRockTexture(gl)),
         planet2Pedestal: textureFor('planet2Pedestal', () => G.makeRockTexture(gl)),
@@ -121,16 +123,36 @@ window.onload = function init() {
     requestAnimationFrame(render);
 };
 
-// Space background (#space-bg in index.html): the photo sits behind the canvas and shifts slightly with the
-// direction the camera is looking, so the sky seems to move as you turn. sin/cos of the angles keep the shift
-// smooth and within +-18% (the photo is 160% of the screen), so its edges never come into view.
-const spaceBg = document.getElementById('space-bg');
-function updateSpaceBackground() {
-    if (!spaceBg) return;
-    const f = normalize(subtract(camera.at, camera.eye));
-    const yaw = Math.atan2(f[0], f[2]), pitch = Math.asin(Math.max(-1, Math.min(1, f[1])));
-    const dx = -14 * Math.sin(yaw), dy = 10 * Math.sin(pitch) + 4 * Math.cos(yaw);
-    spaceBg.style.transform = `translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%)`;
+// ---------- the 3D sky ----------
+// Everything in the sky is drawn in its own pass, centered on the camera: the view matrix keeps only the camera's
+// ROTATION (no translation), with a perspective projection. So the sky turns exactly with the camera, but you can
+// never get closer to it, like real stars, and it works with both the ortho and perspective game cameras.
+//   1. the space photo on the inside of a huge sphere (unlit; mirrored-repeat wrapping hides the seam)
+//   2. the star points
+// Afterwards the depth buffer is cleared, so the sky is always behind the game world.
+const SKY_MAT = material({ diffuse: [0.95, 0.95, 1.0], unlit: true, texScale: [2, 2] });
+function drawSky(view, aspect) {
+    const skyView = mat4();
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) skyView[i][j] = view[i][j];
+    const skyProj = perspective(60, aspect, 0.5, 600);
+    renderer.setView(skyView);
+    renderer.setProjection(skyProj);
+
+    // 1. sky sphere, seen from inside (no depth writes: everything else draws over it)
+    gl.depthMask(false);
+    gl.bindTexture(gl.TEXTURE_2D, textures.sky);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+    renderer.draw(meshes.planet, mult(rotateZ(28), scale(400, 400, 400)), { ...SKY_MAT, texture: textures.sky });
+    // 2. star points (in front of the photo)
+    renderer.drawPoints(meshes.stars, skyView, skyProj, 2.0 * (window.devicePixelRatio || 1), [0.9, 0.9, 1.0]);
+    renderer.setProjection(skyProj);         // drawPoints changes the projection uniform
+    gl.depthMask(true);
+
+    // back to the game camera; the world always draws in front of the sky
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    renderer.setView(view);
+    renderer.setProjection(camera.projectionMatrix(aspect));
 }
 
 // Rune dial close-up: where each dial is on the screen (in CSS pixels), so a click can be matched to a dial.
@@ -395,14 +417,8 @@ function render(now) {
     if (indoors) {
         gl.clearColor(0.04, 0.02, 0.03, 1.0);               // solid: hides the space photo
     } else {
-        gl.clearColor(0.0, 0.0, 0.0, 0.0);                  // see-through: the space photo (#space-bg) shows behind
-        updateSpaceBackground();
-        // starfield: rotation-only view + perspective so it surrounds us like a skybox
-        const skyView = mat4();
-        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) skyView[i][j] = view[i][j];
-        gl.depthMask(false);
-        renderer.drawPoints(meshes.stars, skyView, perspective(60, aspect, 0.1, 200), 2.0 * (window.devicePixelRatio || 1), [0.9, 0.9, 1.0]);
-        gl.depthMask(true);
+        gl.clearColor(0.01, 0.0, 0.04, 1.0);
+        drawSky(view, aspect);
     }
 
     // the sun orbits both planets and is the point light
