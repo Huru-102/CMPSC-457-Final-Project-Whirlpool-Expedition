@@ -159,7 +159,7 @@ export function dialCamera(game) {
 
 // world points main.js projects to the screen: each wheel's center and a point on its rim
 export function dialScreenPoints(game) {
-    const r = game.runes, B = r.B;
+    const r = game.runes;
     return r.dials.map(d => {
         const c = add(d.pos, mult(0.95, d.up));
         return { center: c, rim: add(c, mult(0.5, cross(d.up, d.face))) };

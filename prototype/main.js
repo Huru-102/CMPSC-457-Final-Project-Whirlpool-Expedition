@@ -31,7 +31,6 @@ const TEXTURE_FILES = {
     pipe6: 'textures/pipe6.png',
     
     TempleWall: 'textures/Temple_Wall_repeat.png',
-    CloudPlatforms: 'textures/Cloud_texture.png',
     CastleWall: 'textures/FinalCastle_texture.png',
     cloud: 'textures/Cloud_texture.png',
 };
@@ -64,7 +63,6 @@ window.onload = function init() {
         planet: G.createMesh(gl, renderer, G.sphereData(5)),
         rock:   G.createMesh(gl, renderer, G.sphereData(1)),     // low-poly = faceted rocks
         cube:   G.createMesh(gl, renderer, G.cubeData()),
-        star:   G.createMesh(gl, renderer, G.starData()),
         volcano: G.createMesh(gl, renderer, G.frustumData(0.47)),   // top radius 0.8 / base 1.7
         stars:  G.createMesh(gl, renderer, G.starfieldData(2500, 80), gl.POINTS),
         ventBase: G.createMesh(gl, renderer, G.ventBaseData()),
@@ -122,6 +120,18 @@ window.onload = function init() {
 
     requestAnimationFrame(render);
 };
+
+// Space background (#space-bg in index.html): the photo sits behind the canvas and shifts slightly with the
+// direction the camera is looking, so the sky seems to move as you turn. sin/cos of the angles keep the shift
+// smooth and within +-18% (the photo is 160% of the screen), so its edges never come into view.
+const spaceBg = document.getElementById('space-bg');
+function updateSpaceBackground() {
+    if (!spaceBg) return;
+    const f = normalize(subtract(camera.at, camera.eye));
+    const yaw = Math.atan2(f[0], f[2]), pitch = Math.asin(Math.max(-1, Math.min(1, f[1])));
+    const dx = -14 * Math.sin(yaw), dy = 10 * Math.sin(pitch) + 4 * Math.cos(yaw);
+    spaceBg.style.transform = `translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%)`;
+}
 
 // Rune dial close-up: where each dial is on the screen (in CSS pixels), so a click can be matched to a dial.
 // Same projection as the nametag below: projection * view * point, divide by w, then to pixels.
@@ -383,9 +393,10 @@ function render(now) {
     // inside the mine: dark cave background, no stars
     const indoors = player.planet.interior && game.phase !== 'cave';
     if (indoors) {
-        gl.clearColor(0.04, 0.02, 0.03, 1.0);
+        gl.clearColor(0.04, 0.02, 0.03, 1.0);               // solid: hides the space photo
     } else {
-        gl.clearColor(0.01, 0.0, 0.04, 1.0);
+        gl.clearColor(0.0, 0.0, 0.0, 0.0);                  // see-through: the space photo (#space-bg) shows behind
+        updateSpaceBackground();
         // starfield: rotation-only view + perspective so it surrounds us like a skybox
         const skyView = mat4();
         for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) skyView[i][j] = view[i][j];

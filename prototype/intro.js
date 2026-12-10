@@ -106,7 +106,6 @@ function speakLine(i) {
 }
 
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-const lerp = (a, b, k) => a + (b - a) * k;
 
 // ---------------- the alarm siren (Web Audio, no sound file needed) ----------------
 // A sawtooth tone whose pitch is swept up and down by a slow sine wave (an LFO: low-frequency oscillator),
@@ -349,7 +348,7 @@ export function updateIntro(game, player, dt, input) {
 }
 
 // ---------------- camera ----------------
-export function introCamera(game, player) {
+export function introCamera(game) {
     const I = game.intro;
     if (!I) return null;
     if (game.phase === 'title') {

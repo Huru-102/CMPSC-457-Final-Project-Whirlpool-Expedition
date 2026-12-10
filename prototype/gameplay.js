@@ -8,7 +8,7 @@ import { drawCloud, drawShipPart } from './items.js';
 import { makeTravelHint, currentTravelHint } from './signs.js';
 import { setupRunes, updateRunes, drawRunes, runeKeepOut, SEALED_MESSAGE, updateDialView, dialCamera } from './runes.js';
 import { setupIntro, updateIntro, introCamera, drawIntro } from './intro.js';
-import { makeObstacle } from './collision.js';
+import { makeObstacle, offsetDir } from './collision.js';
 import { setupSecret, updateSecret, updateSecretCutscene, secretCamera, drawSecret } from './secret.js';
 
 // ---------------- planets ----------------
@@ -33,7 +33,6 @@ export const PLANETS = [
 const A = PLANETS[0], B = PLANETS[1], C = PLANETS[2];
 const dirOf = (x, y, z) => normalize(vec3(x, y, z));
 // kept for older code that still expects a single radius
-export const PLANET_RADIUS = A.radius;
 
 // ---------------- layout ----------------
 export const SHIP_DIR = dirOf(0.35, 1, 0.45);          // on planet A
@@ -136,6 +135,19 @@ const castle = {
 
 }
 
+// Portal door in the Planet 3 temple (the castle) that takes you back to Planet 2.
+// It's set into whichever of the castle's four walls faces the Planet 3 landing spot, so you see it on arrival.
+// CASTLE_DOOR_YAW turns the door (rotateY, same convention as the draw code); CASTLE_DOOR_DIR is the spot on
+// the ground in front of it that you walk into.
+const CASTLE_BASE = makeObstacle(castle.dir, { fwd: tangentFor(castle.dir), r: 1, height: 1 });
+const CASTLE_DOOR_YAW = (() => {
+    const t = subtract(C_LANDING, mult(dot(C_LANDING, castle.dir), castle.dir));
+    const faces = [[0, CASTLE_BASE.az], [90, CASTLE_BASE.ax], [180, negate(CASTLE_BASE.az)], [270, negate(CASTLE_BASE.ax)]];
+    return faces.reduce((best, f) => dot(f[1], t) > dot(best[1], t) ? f : best)[0];
+})();
+const CASTLE_DOOR_DIR = offsetDir(CASTLE_BASE, 1.5 * Math.sin(radians(CASTLE_DOOR_YAW)), 1.5 * Math.cos(radians(CASTLE_DOOR_YAW)), C.radius);
+TRAVEL_HINTS.push(makeTravelHint(C, castle.dir, 4.2, 'BACK TO PLANET 2', 'Walk into the glowing door of the temple'));
+
 // land ~2 units from the ship (inside its "press E" range, outside its collision radius)
 const TO_SPAWN = normalize(subtract(vec3(0, 1, 0), mult(dot(vec3(0, 1, 0), SHIP_DIR), SHIP_DIR)));
 const A_LANDING = normalize(add(mult(Math.cos(2.0 / A.radius), SHIP_DIR), mult(Math.sin(2.0 / A.radius), TO_SPAWN)));
@@ -207,10 +219,6 @@ function makeRocks(planet, count, keepOut, seed) {
 }
 
 export function createGame() {
-    //note
-    //let pyramidXSizeConstant = 4.5
-    //let pyramidZSizeConstant = 4.5
-    //let pyramidYSizeConstant = 2.5
 
 
     // the part on planet B sits on the far side from where you land
@@ -507,6 +515,7 @@ collectAudio.volume = 0.8;
 
 // ---------------- main update ----------------
 export function updateGame(game, player, dt, input) {
+    game.viewPlanet = player.planet.id;    // which planet you're on (quest.js only draws the mine when you're in it)
     // a popup (quest / shop) pauses the game; E closes it
     if (game.popupOpen) {
         if (input.interact) closePopup(game);
@@ -607,6 +616,11 @@ export function updateGame(game, player, dt, input) {
             game.geyserTime = 0;
           
         }
+        // walked into the portal door of the Planet 3 temple -> fly back to Planet 2
+        if (planet === C && player.h < 1.0 && arc(player.up, CASTLE_DOOR_DIR, C.radius) < 0.9) {
+            game.phase = 'portalToB';
+            game.geyserTime = 0;
+        }
         
 
         if (planet === B && game.doorLightPos) {
@@ -685,6 +699,11 @@ export function updateGame(game, player, dt, input) {
             startFlight(game, player, C, C_LANDING, 2.5);
 
         }
+    } else if (game.phase === 'portalToB') {
+        // the Planet 3 temple's portal door: a short whoosh, then the same flight arc the vents use
+        game.geyserTime += dt;
+        say(game, 'WHOOSH! Back to Planet 2!', 2);
+        if (game.geyserTime > 1.0) startFlight(game, player, B, B_LANDING, 3.0);
     } else if (game.phase === 'dials') {
         updateDialView(game, player, dt, input);             // close-up of the Planet 2 rune dials (runes.js)
     } else if (game.phase === 'secret' || game.phase === 'secretWon') {
@@ -723,7 +742,7 @@ export function updateGame(game, player, dt, input) {
 
 // what the camera should follow
 export function cameraTarget(game, player) {
-    const introShot = introCamera(game, player);            // title screen orbit + opening cutscene (intro.js)
+    const introShot = introCamera(game);            // title screen orbit + opening cutscene (intro.js)
     if (introShot) return introShot;
     const secretShot = secretCamera(game, player);          // scripted shots during the secret ending
     if (secretShot) return secretShot;
@@ -771,7 +790,7 @@ const STEAM = material({ diffuse: [0.8, 0.8, 0.85], emissive: [0.35, 0.35, 0.4],
 // planetMaterials[i] = material for PLANETS[i] (built in main.js so it can use custom texture images)
 export function drawWorld(renderer, meshes, textures, stack, game, time, planetMaterials) {
     if (game.phase === "cave") {
-        drawCaveInterior(renderer, meshes, textures, stack, game, time);
+        drawCaveInterior(renderer, meshes, textures, stack, game);
 
         return;
     }
@@ -825,10 +844,10 @@ export function drawWorld(renderer, meshes, textures, stack, game, time, planetM
     drawBtoAVent(renderer, meshes, textures, stack, time);
     drawCtoAVent(renderer, meshes, textures, stack, time)
     drawPyramid(renderer, meshes, textures, stack, time);
-    drawCave1(renderer, meshes, textures, stack, game, time); 
-    drawCaveEnterance(renderer, meshes, textures, stack, game, time);
+    drawCave1(renderer, meshes, textures, stack);
+    drawCaveEnterance(renderer, meshes, textures, stack);
     drawBuildingPyramid(renderer, meshes, textures, stack, time, game);
-    drawCastle(renderer, meshes, textures, stack, time, game) ;
+    drawCastle(renderer, meshes, textures, stack, time);
     drawQuest(renderer, meshes, textures, stack, game, time);   // cave, pickaxe, mine, shop, pet
     drawSecret(renderer, meshes, textures, stack, game, time);  // Glorp Grotto + secret ending (secret.js)
     drawRunes(renderer, meshes, textures, stack, game, time);   // Planet 2 rune dials + tablets (runes.js)
@@ -845,7 +864,7 @@ export function drawWorld(renderer, meshes, textures, stack, game, time, planetM
     drawShip(renderer, meshes, textures, stack, game, time);
 }
 
-function drawCave1 (renderer, meshes, textures, stack, game, time) {
+function drawCave1(renderer, meshes, textures, stack) {
     const R = A.radius;
     stack.load(surfaceFrame(CAVE1.dir, C_T1, R-0.3, A.center));
     stack.push();
@@ -858,7 +877,7 @@ function drawCave1 (renderer, meshes, textures, stack, game, time) {
 }
 
 //I believe this is the planet 1 cave. -yes the entrance to it
-function drawCaveEnterance(renderer, meshes, textures, stack, game, time) {
+function drawCaveEnterance(renderer, meshes, textures, stack) {
     const R = A.radius; 
     stack.load(surfaceFrame(CAVE1Entrance.dir, CE_T1, R-0.3, A.center));
     stack.push();
@@ -869,7 +888,7 @@ function drawCaveEnterance(renderer, meshes, textures, stack, game, time) {
     stack.pop();   
 }
 
-function drawCaveInterior(renderer, meshes, textures, stack, game, time) { //planet 1 cave interior
+function drawCaveInterior(renderer, meshes, textures, stack, game) { //planet 1 cave interior
     const puzzleTextures = [
         [textures.pipe1, textures.pipe2, textures.pipe6],
         [textures.pipe1, textures.pipe2, textures.pipe3, textures.pipe4],
@@ -1003,7 +1022,7 @@ function drawCaveInterior(renderer, meshes, textures, stack, game, time) { //pla
 function transportToTempleRoof(game, player) {
 
     game.phase = 'templeTransition'; 
-    if (typeof fadingScreen !== 'undefined') fadingScreen.style.opacity = 1;
+    if (fade) fade.style.opacity = 1;
 
     setTimeout(function() {
         //temporary teleport. Make this transition to a different screen for gameplay purposes
@@ -1014,7 +1033,7 @@ function transportToTempleRoof(game, player) {
         player.vh = 0; 
         
         game.phase = 'explore'; 
-        if (typeof fadingScreen !== 'undefined') fadingScreen.style.opacity = 0; 
+        if (fade) fade.style.opacity = 0;
         
     }, 1000); // 1 second fade
 }
@@ -1092,7 +1111,6 @@ function drawBtoAVent(renderer, meshes, textures, stack, time) {
         renderer.draw(meshes.ventBase, stack.top, material({ diffuse: [1, 1, 1], texture: textures.planet2Pedestal }));
     stack.pop();
     
-    //renderer.draw(meshes.cube, stack.top, material({ diffuse: [0.3, 1, 1], emissive: [0.3 * g, g, g] }));
 
 
 }
@@ -1111,7 +1129,6 @@ function drawCtoAVent(renderer, meshes, textures, stack, time) {
         renderer.draw(meshes.ventBase, stack.top, material({ diffuse: [1, 1, 1], texture: textures.planet2Pedestal }));
     stack.pop();
     
-    //renderer.draw(meshes.cube, stack.top, material({ diffuse: [0.3, 1, 1], emissive: [0.3 * g, g, g] }));
 
 
 }
@@ -1177,7 +1194,7 @@ function drawBuildingPyramid(renderer, meshes, textures, stack, time, game) {
 
 }
 
-function drawCastle(renderer, meshes, textures, stack, time, game) {    //Depending on time I'd like a change this to a different more fitting shape and do some stuff with it. 
+function drawCastle(renderer, meshes, textures, stack, time) {    //Depending on time I'd like a change this to a different more fitting shape and do some stuff with it. 
                                                                         //Thinking an interior that then leads to a courtyard where you can collect the part
                                                                         //For now though it's a copy of the pyramid with a different texture -H
     let pyramidXSizeConstant = 2.5
@@ -1195,6 +1212,24 @@ function drawCastle(renderer, meshes, textures, stack, time, game) {    //Depend
         renderer.draw(meshes.buildingPyramid, stack.top, material({ diffuse: [1, 1, 1], texture: textures.CastleWall }));
     stack.pop();
 
+    // portal door back to Planet 2: a stone frame with a swirling, pulsing purple glow, set into the wall.
+    // The wall slopes back about 21 degrees, so the door is tilted the same way (rotateX) to sit flat on it.
+    const p = 0.6 + 0.25 * Math.sin(time * 4);
+    stack.push();
+        stack.mul(rotateY(CASTLE_DOOR_YAW));
+        stack.mul(translate(0, 0.62, 1.31));
+        stack.mul(rotateX(-21));
+        stack.push();
+            stack.mul(scale(0.66, 0.9, 0.07));
+            renderer.draw(meshes.sphere, stack.top, material({ diffuse: [0.25, 0.22, 0.3], specular: [0.2, 0.2, 0.2] }));
+        stack.pop();
+        stack.push();
+            stack.mul(translate(0, 0, 0.03));
+            stack.mul(rotateZ(time * 60));                      // the glow slowly swirls
+            stack.mul(scale(0.52, 0.76, 0.07));
+            renderer.draw(meshes.sphere, stack.top, material({ diffuse: [0.6, 0.3, 1.0], emissive: [0.55 * p, 0.25 * p, 0.95 * p] }));
+        stack.pop();
+    stack.pop();
 }
 
 
@@ -1299,4 +1334,3 @@ export function scanParts(game, player) {
 }
 
 // older name, kept so existing code doesn't break
-export function nearestPartDistance(game, player) { return scanParts(game, player).dist; }
