@@ -14,6 +14,12 @@ export function initUI(handlers) {
     $('btn-camera').onclick = () => { handlers.onToggleCamera(); $('btn-camera').blur(); };
     $('btn-view').onclick = () => { handlers.onToggleView(); $('btn-view').blur(); };
     $('btn-reset').onclick = () => { handlers.onReset(); $('btn-reset').blur(); };
+    // gear button in the bottom-left corner: opens / closes the controls panel above it
+    $('btn-settings').onclick = () => {
+        const open = $('controls').classList.toggle('open');
+        $('btn-settings').classList.toggle('open', open);
+        $('btn-settings').blur();                            // so Space (jump) doesn't press it again
+    };
     $('btn-again').onclick = () => handlers.onReset();
     $('zoom-slider').oninput = (e) => handlers.onZoom(parseFloat(e.target.value));
     $('turn-slider').oninput = (e) => { handlers.onTurnSpeed(parseFloat(e.target.value)); };
@@ -137,7 +143,7 @@ export function updateUI(game, scan, planetName) {
     }
     // the side panels would cover the left dial in the close-up, and the title / intro
     const hideHud = game.phase === 'dials' || title || intro;
-    for (const id of ['hud', 'controls', 'inventory-bar', 'runTime']) $(id).style.visibility = hideHud ? 'hidden' : 'visible';
+    for (const id of ['hud', 'controls', 'btn-settings', 'inventory-bar', 'runTime']) $(id).style.visibility = hideHud ? 'hidden' : 'visible';
     // secret ending (secret.js)
     $('secret-win').style.display = game.phase === 'secretWon' ? 'block' : 'none';
     if (game.phase === 'secretWon') setText('secret-time', `Found in ${game.totalTime.toFixed(1)}s`);
