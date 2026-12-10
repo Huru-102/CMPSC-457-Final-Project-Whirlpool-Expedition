@@ -263,28 +263,6 @@ function getNormal(p1, p2, p3) {
     // Return as a standard array so it pushes to your normals array correctly
     return [n[0], n[1], n[2]];
 }
-// ---------- 3D five-point star (collectible ship parts) ----------
-export function starData(points = 5, outer = 0.5, inner = 0.22, rimZ = 0.08, tipZ = 0.2) {
-    const rim = [];
-    for (let i = 0; i < points * 2; i++) {
-        const ang = Math.PI / 2 + i * Math.PI / points;
-        const r = (i % 2 === 0) ? outer : inner;
-        rim.push([r * Math.cos(ang), r * Math.sin(ang)]);
-    }
-    const tris = [];
-    const n = rim.length;
-    const front = [0, 0, tipZ], back = [0, 0, -tipZ];
-    for (let i = 0; i < n; i++) {
-        const p = rim[i], q = rim[(i + 1) % n];
-        const pf = [p[0], p[1], rimZ], qf = [q[0], q[1], rimZ];
-        const pb = [p[0], p[1], -rimZ], qb = [q[0], q[1], -rimZ];
-        tris.push([front, pf, qf]);       // front face (CCW from +z)
-        tris.push([back, qb, pb]);        // back face (CCW from -z)
-        tris.push([pf, pb, qb]);          // side walls (outward)
-        tris.push([pf, qb, qf]);
-    }
-    return flatShaded(tris);
-}
 
 // ---------- Crystal (stretched octahedron) for Arterium ore ----------
 // Unit-ish size: radius 1 at the middle, tip at y = 1, flat bottom at y = 0.

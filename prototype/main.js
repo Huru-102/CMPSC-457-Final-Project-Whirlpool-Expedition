@@ -31,7 +31,6 @@ const TEXTURE_FILES = {
     pipe6: 'textures/pipe6.png',
     
     TempleWall: 'textures/Temple_Wall_repeat.png',
-    CloudPlatforms: 'textures/Cloud_texture.png',
     CastleWall: 'textures/FinalCastle_texture.png',
     cloud: 'textures/Cloud_texture.png',
 };
@@ -63,7 +62,6 @@ window.onload = function init() {
         planet: G.createMesh(gl, renderer, G.sphereData(5)),
         rock:   G.createMesh(gl, renderer, G.sphereData(1)),     // low-poly = faceted rocks
         cube:   G.createMesh(gl, renderer, G.cubeData()),
-        star:   G.createMesh(gl, renderer, G.starData()),
         volcano: G.createMesh(gl, renderer, G.frustumData(0.47)),   // top radius 0.8 / base 1.7
         stars:  G.createMesh(gl, renderer, G.starfieldData(2500, 80), gl.POINTS),
         ventBase: G.createMesh(gl, renderer, G.ventBaseData()),

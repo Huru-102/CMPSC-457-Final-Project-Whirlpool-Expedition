@@ -55,15 +55,6 @@ export function asShape(o) {
     return o._shape;
 }
 
-// How much of the footprint is left at height h (1 at the ground, 0 at or above the top).
-export function profileScale(o, h) {
-    if (h >= o.height) return 0;
-    const t = Math.max(0, h) / o.height;
-    if (o.profile === 'dome') return Math.sqrt(1 - t * t);
-    if (o.profile === 'cone') return 1 - (1 - o.topScale) * t;
-    return 1;
-}
-
 // Where a direction `up` lies in the obstacle's footprint, as "footprint units":
 // < 1 = inside the footprint grown by `margin`, 1 = on its edge.
 // Distances are measured along the surface at radius R (the planet radius plus the height we're at),

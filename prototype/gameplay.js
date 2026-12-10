@@ -33,7 +33,6 @@ export const PLANETS = [
 const A = PLANETS[0], B = PLANETS[1], C = PLANETS[2];
 const dirOf = (x, y, z) => normalize(vec3(x, y, z));
 // kept for older code that still expects a single radius
-export const PLANET_RADIUS = A.radius;
 
 // ---------------- layout ----------------
 export const SHIP_DIR = dirOf(0.35, 1, 0.45);          // on planet A
@@ -207,10 +206,6 @@ function makeRocks(planet, count, keepOut, seed) {
 }
 
 export function createGame() {
-    //note
-    //let pyramidXSizeConstant = 4.5
-    //let pyramidZSizeConstant = 4.5
-    //let pyramidYSizeConstant = 2.5
 
 
     // the part on planet B sits on the far side from where you land
@@ -507,6 +502,7 @@ collectAudio.volume = 0.8;
 
 // ---------------- main update ----------------
 export function updateGame(game, player, dt, input) {
+    game.viewPlanet = player.planet.id;    // which planet you're on (quest.js only draws the mine when you're in it)
     // a popup (quest / shop) pauses the game; E closes it
     if (game.popupOpen) {
         if (input.interact) closePopup(game);
@@ -723,7 +719,7 @@ export function updateGame(game, player, dt, input) {
 
 // what the camera should follow
 export function cameraTarget(game, player) {
-    const introShot = introCamera(game, player);            // title screen orbit + opening cutscene (intro.js)
+    const introShot = introCamera(game);            // title screen orbit + opening cutscene (intro.js)
     if (introShot) return introShot;
     const secretShot = secretCamera(game, player);          // scripted shots during the secret ending
     if (secretShot) return secretShot;
@@ -771,7 +767,7 @@ const STEAM = material({ diffuse: [0.8, 0.8, 0.85], emissive: [0.35, 0.35, 0.4],
 // planetMaterials[i] = material for PLANETS[i] (built in main.js so it can use custom texture images)
 export function drawWorld(renderer, meshes, textures, stack, game, time, planetMaterials) {
     if (game.phase === "cave") {
-        drawCaveInterior(renderer, meshes, textures, stack, game, time);
+        drawCaveInterior(renderer, meshes, textures, stack, game);
 
         return;
     }
@@ -825,10 +821,10 @@ export function drawWorld(renderer, meshes, textures, stack, game, time, planetM
     drawBtoAVent(renderer, meshes, textures, stack, time);
     drawCtoAVent(renderer, meshes, textures, stack, time)
     drawPyramid(renderer, meshes, textures, stack, time);
-    drawCave1(renderer, meshes, textures, stack, game, time); 
-    drawCaveEnterance(renderer, meshes, textures, stack, game, time);
+    drawCave1(renderer, meshes, textures, stack);
+    drawCaveEnterance(renderer, meshes, textures, stack);
     drawBuildingPyramid(renderer, meshes, textures, stack, time, game);
-    drawCastle(renderer, meshes, textures, stack, time, game) ;
+    drawCastle(renderer, meshes, textures, stack, time);
     drawQuest(renderer, meshes, textures, stack, game, time);   // cave, pickaxe, mine, shop, pet
     drawSecret(renderer, meshes, textures, stack, game, time);  // Glorp Grotto + secret ending (secret.js)
     drawRunes(renderer, meshes, textures, stack, game, time);   // Planet 2 rune dials + tablets (runes.js)
@@ -845,7 +841,7 @@ export function drawWorld(renderer, meshes, textures, stack, game, time, planetM
     drawShip(renderer, meshes, textures, stack, game, time);
 }
 
-function drawCave1 (renderer, meshes, textures, stack, game, time) {
+function drawCave1(renderer, meshes, textures, stack) {
     const R = A.radius;
     stack.load(surfaceFrame(CAVE1.dir, C_T1, R-0.3, A.center));
     stack.push();
@@ -858,7 +854,7 @@ function drawCave1 (renderer, meshes, textures, stack, game, time) {
 }
 
 //I believe this is the planet 1 cave. -yes the entrance to it
-function drawCaveEnterance(renderer, meshes, textures, stack, game, time) {
+function drawCaveEnterance(renderer, meshes, textures, stack) {
     const R = A.radius; 
     stack.load(surfaceFrame(CAVE1Entrance.dir, CE_T1, R-0.3, A.center));
     stack.push();
@@ -869,7 +865,7 @@ function drawCaveEnterance(renderer, meshes, textures, stack, game, time) {
     stack.pop();   
 }
 
-function drawCaveInterior(renderer, meshes, textures, stack, game, time) { //planet 1 cave interior
+function drawCaveInterior(renderer, meshes, textures, stack, game) { //planet 1 cave interior
     const puzzleTextures = [
         [textures.pipe1, textures.pipe2, textures.pipe6],
         [textures.pipe1, textures.pipe2, textures.pipe3, textures.pipe4],
@@ -1003,7 +999,7 @@ function drawCaveInterior(renderer, meshes, textures, stack, game, time) { //pla
 function transportToTempleRoof(game, player) {
 
     game.phase = 'templeTransition'; 
-    if (typeof fadingScreen !== 'undefined') fadingScreen.style.opacity = 1;
+    if (fade) fade.style.opacity = 1;
 
     setTimeout(function() {
         //temporary teleport. Make this transition to a different screen for gameplay purposes
@@ -1014,7 +1010,7 @@ function transportToTempleRoof(game, player) {
         player.vh = 0; 
         
         game.phase = 'explore'; 
-        if (typeof fadingScreen !== 'undefined') fadingScreen.style.opacity = 0; 
+        if (fade) fade.style.opacity = 0;
         
     }, 1000); // 1 second fade
 }
@@ -1092,7 +1088,6 @@ function drawBtoAVent(renderer, meshes, textures, stack, time) {
         renderer.draw(meshes.ventBase, stack.top, material({ diffuse: [1, 1, 1], texture: textures.planet2Pedestal }));
     stack.pop();
     
-    //renderer.draw(meshes.cube, stack.top, material({ diffuse: [0.3, 1, 1], emissive: [0.3 * g, g, g] }));
 
 
 }
@@ -1111,7 +1106,6 @@ function drawCtoAVent(renderer, meshes, textures, stack, time) {
         renderer.draw(meshes.ventBase, stack.top, material({ diffuse: [1, 1, 1], texture: textures.planet2Pedestal }));
     stack.pop();
     
-    //renderer.draw(meshes.cube, stack.top, material({ diffuse: [0.3, 1, 1], emissive: [0.3 * g, g, g] }));
 
 
 }
@@ -1177,7 +1171,7 @@ function drawBuildingPyramid(renderer, meshes, textures, stack, time, game) {
 
 }
 
-function drawCastle(renderer, meshes, textures, stack, time, game) {    //Depending on time I'd like a change this to a different more fitting shape and do some stuff with it. 
+function drawCastle(renderer, meshes, textures, stack, time) {    //Depending on time I'd like a change this to a different more fitting shape and do some stuff with it. 
                                                                         //Thinking an interior that then leads to a courtyard where you can collect the part
                                                                         //For now though it's a copy of the pyramid with a different texture -H
     let pyramidXSizeConstant = 2.5
@@ -1299,4 +1293,3 @@ export function scanParts(game, player) {
 }
 
 // older name, kept so existing code doesn't break
-export function nearestPartDistance(game, player) { return scanParts(game, player).dist; }

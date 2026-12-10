@@ -423,7 +423,17 @@ export function drawQuest(renderer, meshes, textures, stack, game, time) {
     stack.load(surfaceFrame(SHOP_DIR, W.shopFwd, C.radius - 0.05, C.center));
     drawShop(renderer, meshes, textures, stack, time);
 
-    // the mine
+    // the mine: only drawn while you're in it. It's far below everything else, past the camera's view
+    // distance, so drawing it from the planets was wasted work (dozens of draw calls every frame).
+    // (The Glorp Grotto room in secret.js is on the same big sphere, on the far side: no mine there either.)
+    if (game.viewPlanet === M.id && !(game.secret && game.secret.inRoom)) drawMine(renderer, meshes, textures, stack, game, time);
+
+    // the pet (hidden while flying between planets)
+    drawQuestPet(renderer, meshes, stack, game, time);
+}
+
+function drawMine(renderer, meshes, textures, stack, game, time) {
+    const W = game.questWorld, M = game.planets[3];
     const rockMat = material({ diffuse: [0.42, 0.33, 0.36], texture: textures.rock, texScale: [2, 2], specular: [0.05, 0.05, 0.05] });
     for (const w of W.walls) {
         stack.load(surfaceFrame(w.dir, tangentFor(w.dir), M.radius - 0.2, M.center));
@@ -447,8 +457,9 @@ export function drawQuest(renderer, meshes, textures, stack, game, time) {
     drawMineCart(renderer, meshes, stack, time);
     stack.load(surfaceFrame(W.exitPad, vec3(1, 0, 0), M.radius, M.center));
     drawExitPad(renderer, meshes, stack, time);
+}
 
-    // the pet (hidden while flying between planets)
+function drawQuestPet(renderer, meshes, stack, game, time) {
     const pet = game.pet;
     if (pet && game.phase !== 'flight' && game.phase !== 'questTransition' && game.phase !== 'dials') {
         const s = Math.sin(pet.hop);
