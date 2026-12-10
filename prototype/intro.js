@@ -145,6 +145,43 @@ function startSiren() {
     lfo.start(now);
     siren = { osc, lfo, volume };
 }
+// The crash on landing: a deep thump (a sine wave dropping from 120 Hz to 35 Hz) plus a burst of
+// rumbling noise (random samples through a low-pass filter), both fading out over about a second.
+function playCrash() {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.value = 0.55;
+    out.connect(ctx.destination);
+
+    const thump = ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(120, now);
+    thump.frequency.exponentialRampToValueAtTime(35, now + 0.6);
+    const thumpVol = ctx.createGain();
+    thumpVol.gain.setValueAtTime(0.9, now);
+    thumpVol.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+    thump.connect(thumpVol).connect(out);
+    thump.start(now);
+    thump.stop(now + 1.0);
+
+    const len = Math.floor(ctx.sampleRate * 1.2);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);   // fades out
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1800, now);
+    lp.frequency.exponentialRampToValueAtTime(200, now + 1.0);   // bright crunch -> low rumble
+    const noiseVol = ctx.createGain();
+    noiseVol.gain.value = 0.5;
+    noise.connect(lp).connect(noiseVol).connect(out);
+    noise.start(now);
+}
+
 function stopSiren(fade) {
     if (!siren || !audioCtx) return;
     const s = siren, now = audioCtx.currentTime;
@@ -244,6 +281,7 @@ export function updateIntro(game, player, dt, input) {
         I.subtitle = LINES[I.said][1];
         I.subtitleTime = 3;
         speakLine(I.said);
+        if (I.said === 1 && t < CRASH) startSiren();    // the siren starts with "Warning! Meteor strike!"
         I.said++;
     }
     I.subtitleTime -= dt;
@@ -268,7 +306,8 @@ export function updateIntro(game, player, dt, input) {
         }
     } else {
         if (I.ship) {
-            // impact: switch to the crashed wreck, dust burst, white flash
+            // impact: switch to the crashed wreck, dust burst, white flash, crash sound
+            playCrash();
             I.ship = null; I.hideWreck = false; I.flash = 1;
             for (let i = 0; i < 40; i++) {
                 const a = Math.random() * Math.PI * 2, sp = 2 + 3 * Math.random();
@@ -294,8 +333,7 @@ export function updateIntro(game, player, dt, input) {
     I.dust = I.dust.filter(d => d.life > 0);
     I.flash = Math.max(0, I.flash - dt * 1.6);
     I.alarm = t > HIT - 0.2 && t < CRASH ? 0.5 + 0.5 * Math.sin(t * 9) : Math.max(0, I.alarm - dt * 2);
-    // the siren wails from the meteor strike until the crash, then fades out
-    if (t > HIT - 0.2 && t < CRASH) startSiren();
+    // the siren (started with the warning line) wails until the crash, then fades out
     if (t >= CRASH) stopSiren(1.2);
 
     // you jump out of the wreck: an arc from the cockpit down to the ground beside the ship
