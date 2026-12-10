@@ -34,6 +34,7 @@ const TEXTURE_FILES = {
     TempleWall: 'textures/Temple_Wall_repeat.png',
     CastleWall: 'textures/FinalCastle_texture.png',
     cloud: 'textures/Cloud_texture.png',
+    sun: 'textures/sun.png',   // pixelated solar surface map, wrapped around the sun (equirectangular, 2:1)
     //sky: 'textures/purple_galaxy.jpg',  alternative
     sky: 'textures/Galaxy_background.png'   // the space photo on the inside of the sky sphere (drawSky)
 };
@@ -94,6 +95,7 @@ window.onload = function init() {
         TempleWall: textureFor('TempleWall',   () => G.makeRockTexture(gl)),
         CastleWall: textureFor('CastleWall',   () => G.makeRockTexture(gl)),
         cloud: textureFor('cloud',   () => G.makeRockTexture(gl)),
+        sun:   textureFor('sun',     () => G.makeRockTexture(gl)),
         mine: G.makeRockTexture(gl),                                     // mine floor (procedural)
         shopSign: G.makeTextTexture(gl, 'ALIEN PETS'),                   // sign on the Planet 3 shop
 
@@ -386,7 +388,9 @@ function planetMaterial(p) {
         ? material({ diffuse: [1, 1, 1], texture: textures[p.texture], texScale: [1, 1], specular: [0.15, 0.15, 0.15], shininess: 10 })
         : material({ diffuse: p.tint, texture: textures[p.texture], texScale: p.texScale, specular: [0.15, 0.15, 0.15], shininess: 10 });
 }
-const SUN = material({ diffuse: [0, 0, 0], ambient: [0, 0, 0], specular: [0, 0, 0], emissive: [1.0, 0.85, 0.4] });
+// The sun is lit from its own center, so its surface gets no diffuse light: its color comes from the ambient
+// term (ambient 1 x the texture), plus a little emissive glow, so the texture shows at full brightness.
+const SUN = material({ diffuse: [1.1, 1.08, 1.0], ambient: [1, 1, 1], specular: [0, 0, 0], emissive: [0.12, 0.1, 0.03] });
 
 function render(now) {
     const RUNTIME = document.getElementById('runTime');
@@ -431,7 +435,9 @@ function render(now) {
     const sunAngle = time * 0.1;
     const sunPos = vec3(13 + 50 * Math.cos(sunAngle), 22, -7 + 50 * Math.sin(sunAngle));
     renderer.setLight(sunPos);
-    renderer.draw(meshes.sphere, mult(translate(sunPos[0], sunPos[1], sunPos[2]), scale(4, 4, 4)), SUN);
+    // textured with a solar map and turning slowly on its axis
+    renderer.draw(meshes.sphere, mult(translate(sunPos[0], sunPos[1], sunPos[2]), mult(rotateY(time * 6), scale(4, 4, 4))),
+        { ...SUN, texture: textures.sun });
 
     if (indoors) {
         renderer.setLight2(mineLightPos(player), [1.0, 0.75, 0.5]);    // warm "headlamp" in the mine
