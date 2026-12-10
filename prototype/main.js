@@ -6,7 +6,8 @@ import * as G from './geometry.js';
 import { Player } from './player.js';
 import { Camera } from './camera.js';
 import { PLANETS, createGame, updateGame, cameraTarget, drawWorld, scanParts, planetWorld, beginTitle } from './gameplay.js';
-import { secretLighting } from './secret.js';
+import { secretLighting, stopZeep } from './secret.js';
+import { initLeaderboard, updateLeaderboard } from './leaderboard.js';
 import { dialScreenPoints, dialViewText } from './runes.js';
 import { startIntro, setNarrator, stopNarrator, introLighting } from './intro.js';
 import { initUI, updateUI, setCameraLabel, setViewLabel, setZoomSlider } from './ui.js';
@@ -227,6 +228,7 @@ function resetGame() {
     player.turnSpeed = turnSpeedSetting;
     camera.snapNext = true;
     stopNarrator();
+    stopZeep();
     const fade = document.getElementById('fadingScreen');    // in case R was pressed mid-cutscene
     if (fade) fade.style.opacity = 0;
 }
@@ -244,6 +246,7 @@ function toggleCamera() {
 
 function setupInput() {
     window.addEventListener('keydown', (e) => {
+        if (e.target && e.target.tagName === 'INPUT') return;      // typing a name for the leaderboard
         const k = e.key.toLowerCase();
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
         // title screen / opening cutscene (intro.js): Enter plays, Esc / E / Space / Enter skip the intro
@@ -360,6 +363,7 @@ function setupInput() {
         e.target.textContent = 'Narrator voice: ' + (on ? 'ON' : 'OFF');
         setNarrator(on);
     });
+    initLeaderboard();          // title screen Leaderboard button (leaderboard.js)
     document.getElementById('btn-intro-skip').addEventListener('click', () => { input.introSkip = true; });
     document.getElementById('btn-again-secret').addEventListener('click', () => {
         resetGame();
@@ -401,6 +405,7 @@ function render(now) {
     if (RUNTIME && game) { //Time elapsed stopwatch on canvas
         RUNTIME.textContent = `Time elapsed: ${(game.totalTime ?? 0).toFixed(1)}s`;
     }
+    updateLeaderboard(game);    // end screens: name entry + speedrun board (leaderboard.js)
 
     if (game.snapCamera) { camera.snapNext = true; game.snapCamera = false; }   // after teleporting into/out of the mine
     camera.update(dt, cameraTarget(game, player));

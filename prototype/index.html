@@ -226,6 +226,23 @@ void main()
     #btn-play:hover { background: #6d52ef; }
     #title-screen .credits { pointer-events: none; }
     #title-screen .row2 { margin-top: 16px; display: flex; gap: 12px; }
+    /* speedrun leaderboard (leaderboard.js) */
+    .lb { margin: 12px auto 14px; width: 320px; text-align: left; }
+    .lb h3 { margin: 0 0 6px; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: #c9b8ff; text-align: center; }
+    .lb-form { font-size: 14px; margin-bottom: 10px; text-align: center; line-height: 1.5; }
+    .lb-form input { margin: 6px 6px 0 0; padding: 5px 8px; width: 170px; border-radius: 5px; border: 1px solid #6f5cc4; background: #120e2a; color: #fff; font: inherit; }
+    .lb-form button { padding: 5px 12px; border-radius: 5px; border: 1px solid #b8a4ff; background: #5a3fd6; color: #fff; cursor: pointer; font: inherit; }
+    .lb-list { margin: 0; padding-left: 30px; font-size: 14px; max-height: 230px; overflow-y: auto; }
+    .lb-list li { padding: 2px 4px 2px 0; }
+    .lb-time { float: right; font-family: monospace; font-size: 15px; }
+    .lb-you { color: #ffd479; font-weight: bold; }
+    .lb-empty { font-size: 13px; opacity: 0.7; text-align: center; margin: 4px 0; }
+    #lb-popup { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 60; display: none; padding: 20px 28px; text-align: center; color: #fff;
+                background: rgba(12, 9, 34, 0.97); box-shadow: 0 0 40px rgba(0, 0, 0, 0.6); }
+    #lb-popup h2 { margin-top: 0; }
+    #lb-popup .lb-cols { display: flex; gap: 28px; }
+    #lb-popup .lb { width: 280px; margin: 0 0 14px; }
+    #lb-popup button { padding: 6px 18px; border-radius: 6px; border: 1px solid #6f5cc4; background: rgba(20, 14, 50, 0.9); color: #ddd; cursor: pointer; font: inherit; }
     #title-screen .row2 button { padding: 6px 16px; font-size: 14px; color: #ddd; background: rgba(20, 14, 50, 0.8); border: 1px solid #6f5cc4; }
     #title-screen .credits { position: absolute; bottom: 18px; font-size: 12px; opacity: 0.6; }
     #intro-overlay { position: fixed; inset: 0; z-index: 40; display: none; pointer-events: none; }
@@ -335,8 +352,15 @@ void main()
         <div class="row2">
             <button id="btn-narrator" data-on="true">Narrator voice: ON</button>
             <button id="btn-play-skip">Play without intro</button>
+            <button id="btn-leaderboard">&#127942; Leaderboard</button>
         </div>
         <div class="credits">CMPSC 457 Final Project &middot; WebGL 2 &middot; Press Enter to play</div>
+    </div>
+    <!-- speedrun leaderboard popup (leaderboard.js), opened from the title screen -->
+    <div id="lb-popup" class="panel">
+        <h2>Speedrun leaderboard</h2>
+        <div class="lb-cols"></div>
+        <button id="btn-lb-close">Close</button>
     </div>
     <div id="intro-overlay">
         <div id="intro-alarm"></div>
@@ -357,6 +381,7 @@ void main()
     <div id="win" class="panel">
         <h2>You escaped the Whirlpool Galaxy!</h2>
         <p>The ship is repaired and you're headed home.</p>
+        <div class="lb" id="lb-escape"></div>
         <button id="btn-again">Play again</button>
     </div>
 
@@ -365,6 +390,7 @@ void main()
         <p>The Glorps made you an honorary Glorp and took you home to their mothership.<br>
            Your ship is still crashed... but who needs it?</p>
         <p id="secret-time"></p>
+        <div class="lb" id="lb-secret"></div>
         <button id="btn-again-secret">Play again</button>
     </div>
 

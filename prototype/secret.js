@@ -96,6 +96,26 @@ function drawGlow(renderer, mesh, model, color) {
     gl.disable(gl.BLEND);
 }
 
+// ---------------- "Zeep Glorp!" sound ----------------
+// Only plays once the lamp puzzle is solved: the clip (~4 s) loops through the whole inside shot of the
+// cutscene and fades out as it cuts to the saucer outside.
+function zeepAudio() { return document.getElementById('zeepGlorpAudio'); }
+function playZeepLoop() {
+    const z = zeepAudio();
+    if (!z) return;
+    z.loop = true;
+    z.volume = 1;
+    z.currentTime = 0;
+    z.play().catch(() => {});
+}
+export function stopZeep() {
+    const z = zeepAudio();
+    if (!z) return;
+    z.loop = false;
+    z.pause();
+    z.volume = 1;
+}
+
 // a hopping glorp: squash on landing, stretched in the air
 function hopGlorp(renderer, meshes, stack, frame, s, time, hopAmp, hopSpeed, phase) {
     const w = Math.abs(Math.sin(time * hopSpeed + phase));
@@ -279,9 +299,6 @@ function enterRoom(game, player) {
         if (S.visits === 1) {
             game.message = "It's pitch dark in here... four switches, four crystal lamps. And something is watching you.";
             game.messageTime = 5;
-            // "Zeep Glorp!" from somewhere in the dark
-            const zeep = document.getElementById('zeepGlorpAudio');
-            if (zeep) { zeep.currentTime = 0; zeep.play().catch(() => {}); }
         }
     });
 }
@@ -321,8 +338,7 @@ export function updateSecretCutscene(game, player, dt, input) {
     // E (or a click) skips to the end
     if (input.interact && S.t > 1.5 && S.t < T.fadeIn3) {
         S.t = T.fadeIn3;
-        const zeep = document.getElementById('zeepGlorpAudio');
-        if (zeep) zeep.pause();
+        stopZeep();
     }
     input.interact = false;
     const t = S.t;
@@ -339,9 +355,15 @@ export function updateSecretCutscene(game, player, dt, input) {
         player.placeOn(S.M, S.inBase.dir, S.inBase.az);
         player.visible = true;
         game.snapCamera = true;
-        // "Zeep Glorp!" as you step inside (not when the cutscene was skipped past this point)
-        const zeep = document.getElementById('zeepGlorpAudio');
-        if (zeep && t < T.outside) { zeep.currentTime = 0; zeep.play().catch(() => {}); }
+        // "Zeep Glorp!" on a loop while you're inside (not when the cutscene was skipped past this point)
+        if (t < T.outside) playZeepLoop();
+    }
+    // fade the looping "Zeep Glorp!" out as the shot cuts to the saucer outside
+    if (S.placed && !S.zeepDone && t > T.fadeIn2) {
+        const z = zeepAudio();
+        const v = 1 - (t - T.fadeIn2) / 0.7;
+        if (!z || v <= 0) { stopZeep(); S.zeepDone = true; }
+        else z.volume = v;
     }
     if (S.inside && !S.outside2) {
         if (t > T.reveal - 0.6) sayOnce(game, 'dark', '...hello?', 1.6);
