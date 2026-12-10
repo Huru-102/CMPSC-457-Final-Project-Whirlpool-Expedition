@@ -121,6 +121,18 @@ window.onload = function init() {
     requestAnimationFrame(render);
 };
 
+// Space background (#space-bg in index.html): the photo sits behind the canvas and shifts slightly with the
+// direction the camera is looking, so the sky seems to move as you turn. sin/cos of the angles keep the shift
+// smooth and within +-18% (the photo is 160% of the screen), so its edges never come into view.
+const spaceBg = document.getElementById('space-bg');
+function updateSpaceBackground() {
+    if (!spaceBg) return;
+    const f = normalize(subtract(camera.at, camera.eye));
+    const yaw = Math.atan2(f[0], f[2]), pitch = Math.asin(Math.max(-1, Math.min(1, f[1])));
+    const dx = -14 * Math.sin(yaw), dy = 10 * Math.sin(pitch) + 4 * Math.cos(yaw);
+    spaceBg.style.transform = `translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%)`;
+}
+
 // Rune dial close-up: where each dial is on the screen (in CSS pixels), so a click can be matched to a dial.
 // Same projection as the nametag below: projection * view * point, divide by w, then to pixels.
 function updateDialScreen(view, projection) {
@@ -381,9 +393,10 @@ function render(now) {
     // inside the mine: dark cave background, no stars
     const indoors = player.planet.interior && game.phase !== 'cave';
     if (indoors) {
-        gl.clearColor(0.04, 0.02, 0.03, 1.0);
+        gl.clearColor(0.04, 0.02, 0.03, 1.0);               // solid: hides the space photo
     } else {
-        gl.clearColor(0.01, 0.0, 0.04, 1.0);
+        gl.clearColor(0.0, 0.0, 0.0, 0.0);                  // see-through: the space photo (#space-bg) shows behind
+        updateSpaceBackground();
         // starfield: rotation-only view + perspective so it surrounds us like a skybox
         const skyView = mat4();
         for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) skyView[i][j] = view[i][j];
