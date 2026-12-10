@@ -38,7 +38,8 @@ const TEXTURE_FILES = {
 
 function textureFor(name, makeGenerated) {
     const generated = makeGenerated();
-    return TEXTURE_FILES[name] ? G.loadImageTexture(gl, TEXTURE_FILES[name], generated) : generated;
+    return TEXTURE_FILES[name] ? G.loadImageTexture(gl, 
+        TEXTURE_FILES[name], generated) : generated;
 }
 
 let gl, canvas, renderer, meshes, textures;

@@ -389,7 +389,8 @@ export function loadImageTexture(gl, url, fallback) {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
         console.log(`Loaded texture ${url} (${img.width}x${img.height})`);
     };
-    img.onerror = () => console.warn(`Could not load texture "${url}", keeping the placeholder. Check the path, and make sure you're using a local server.`);
+    img.onerror = () => console.warn(`Could not load texture "${url}", keeping the placeholder. 
+        Check the path, and make sure you're using a local server.`);
     img.src = url;
     return tex;
 }
