@@ -196,7 +196,60 @@ AI USAGE
 -----------------
 AI was used in the creation of the readme as well as comments.
 
-----------------------------
+---------------------------------------------------------------------------------------------------------
+Ozge Ak
+CMPSC 457 Final Project: Whirlpool Expedition
+
+Code comments
+I used AI to help write the comments in each file at the time I committed it:
+main.js: comments written with AI on November 9, November 14 and December 3, 2026
+index.html: comments written with AI on November 9, November 14, November 19 and December 3, 2026
+camera.js: comments written with AI on November 9, November 14 and December 3, 2026
+geometry.js: comments written with AI on November 9, November 14 and December 3, 2026
+renderer.js: comments written with AI on November 9 and November 14, 2026
+player.js: comments written with AI on November 9, November 14 and December 3, 2026
+ui.js: comments written with AI on November 9, November 14 and December 3, 2026
+gameplay.js: comments written with AI on November 9, November 14 and December 3, 2026
+items.js: comments written with AI on December 3, 2026
+quest.js: comments written with AI on December 3, 2026
+
+README
+I used AI to help write the README:
+First version: the week of November 16, 2026 
+Updated: November 30, 2026
+Updated: December 7, 2026
+
+Diagram
+I used AI to make a diagram of our game on December 5, 2026. This is in our final report.
+
+AI was used in bug fixing converting canvas click coordinates to normalized device coordinates
+AI was used in the creation of lamps (crystal pylons)
+
+Tool used
+All of the AI use above was done with Claude.
+
+-----------------------------------------------------------------------------------------
+Hunter Ruch's AI log
+CMPSC 457 Final Project: Whirlpool Expedition
+
+note: I try not to directly copy almost any code. I’ll mostly use it for logical assistance much like you’d do with stack overflow.
+
+Code analysis: 
+Used Ai to figure out what portions of the code I had to use or interact with in order to implement changes. This was mostly important whenever there was large additions made by my team members that I needed broken down in standard terms.
+
+Vertices and other coordinates:
+Often I’d consult ai for placing the vertices for more complicated shapes. From there I’d have a baseline to tweak to my liking. Typical trial and error was far too time consuming a process for steady development.
+
+Sound:
+Had it explain how best to implement the background music given the current status of the program (Fairly late into development)
+
+Fade to black and camera transition help:
+Used ai to help me understand and implement the process used for the planet 2 to 3 transition, as I was confident in my ability to implement those actions in a timely manner.
+
+Tool used
+All of the AI use above was done with gemini 3.1 pro on psuai studio.
+
+---------------------------------------------------------------------------------
 Nora Taiel's AI Log
 CMPSC 457 Final Project: Whirlpool Expedition
 
