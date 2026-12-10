@@ -196,7 +196,21 @@ AI USAGE
 -----------------
 AI was used in the creation of the readme as well as comments.
 
-AI was used in bug fixing converting canvas click coordinates to normalized device coordinates, using camera to determine which tile is being selected when clicked to be much more accurate.
+----------------------------
+Nora Taiel's AI Log
+CMPSC 457 Final Project: Whirlpool Expedition
 
-AI was used in bug fixing the for loop for placing tiles on cave wall
+Date- 11/25/2026
+Tool - AI Gemeni
+What I asked- Get my click coordinate conversion to clip coordinates to more accurately change textures on the selected tile, and not the ones around it.
+
+What I used and how I changed it- I initially simply converted mouse clicks to clip coordinates, but was having trouble accurately giving the correct location of the tiles upon being clicked. I changed it with a method of converting mouse clicks to clip coordinates by then also using the camera’s view and projection matrices to locate that clicked point in 3D space, to then pinpoint which tile is being selected.
+—--
+
+Date- 11/27/2026
+Tool - AI Gemeni
+What I asked - Bug fix my for loop of placing tiles on the wall to get rid of repetitive code.
+
+What I used and how I changed it- I initially used repetitive lines of code to generate the tiles for the wall puzzle, and then tried to switch to a for loop but it was not working. I changed it by bug fixing the indexing for loop generating tiles with equal spacings into a 4x4 grid, instead of writing out 5 lines of code to translate, scale, draw, push, and pop for each of the 16 tiles. 
+
 
