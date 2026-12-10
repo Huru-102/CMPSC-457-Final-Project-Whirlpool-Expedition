@@ -123,6 +123,21 @@ export function updateUI(game, scan, planetName) {
     if (t) setText('prompt', t);
 
     $('win').style.display = game.phase === 'won' ? 'block' : 'none';
+    // rune dial close-up help panel (runes.js / main.js)
+    $('dial-ui').style.display = game.phase === 'dials' ? 'block' : 'none';
+    // title screen + opening cutscene overlays (intro.js)
+    const intro = game.phase === 'intro', title = game.phase === 'title';
+    $('title-screen').style.display = title ? 'flex' : 'none';
+    $('intro-overlay').style.display = intro ? 'block' : 'none';
+    if (intro && game.intro) {
+        $('intro-subs').textContent = game.intro.subtitle;
+        $('intro-subs').style.opacity = game.intro.subtitle ? 1 : 0;
+        $('intro-alarm').style.opacity = 0.45 * game.intro.alarm;
+        $('intro-flash').style.opacity = game.intro.flash;
+    }
+    // the side panels would cover the left dial in the close-up, and the title / intro
+    const hideHud = game.phase === 'dials' || title || intro;
+    for (const id of ['hud', 'controls', 'inventory-bar', 'runTime']) $(id).style.visibility = hideHud ? 'hidden' : 'visible';
     // secret ending (secret.js)
     $('secret-win').style.display = game.phase === 'secretWon' ? 'block' : 'none';
     if (game.phase === 'secretWon') setText('secret-time', `Found in ${game.totalTime.toFixed(1)}s`);

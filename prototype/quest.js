@@ -153,7 +153,7 @@ function playCollect() {
 }
 
 // fade to black, move the player, fade back in
-function fadeTeleport(game, player, planet, dir, fwd, after) {
+export function fadeTeleport(game, player, planet, dir, fwd, after) {
     const fade = document.getElementById('fadingScreen');
     game.phase = 'questTransition';
     if (fade) fade.style.opacity = 1;
@@ -196,7 +196,8 @@ export function updateQuest(game, player, dt, input) {
     }
 
     // ---- inside the mine ----
-    if (pl.id === 3) {
+    // (the Glorp Grotto room from secret.js is also on this big sphere, far from the mine: skip the mine there)
+    if (pl.id === 3 && !(game.secret && game.secret.inRoom)) {
         const dPad = arc(player.up, W.exitPad, R);
         if (dPad > 1.2) W.exitArmed = true;                 // must step off the pad once before it works
         if (W.exitArmed && dPad < 0.6 && player.onGround) {
@@ -449,7 +450,7 @@ export function drawQuest(renderer, meshes, textures, stack, game, time) {
 
     // the pet (hidden while flying between planets)
     const pet = game.pet;
-    if (pet && game.phase !== 'flight' && game.phase !== 'questTransition') {
+    if (pet && game.phase !== 'flight' && game.phase !== 'questTransition' && game.phase !== 'dials') {
         const s = Math.sin(pet.hop);
         const h = 0.3 * Math.abs(s);
         const squash = (Math.abs(s) < 0.25 && pet.moving) ? 0.6 : -0.3 * Math.abs(s);

@@ -14,7 +14,7 @@ It uses the shared `../initShaders.js.download` and `../MVnew.js.download` from 
 |---|---|
 | W / S | walk forward / back |
 | Space | jump |
-| A / D | turn |
+| A / D | turn (eases in; adjust with the **Turn speed** slider) |
 | E, click on canvas, or *Interact* button | install parts / launch (near the ship), mine ore, enter the shop, close popups |
 | P or *Camera* button | toggle ortho / perspective |
 | Q | put away / take out the pickaxe |
@@ -37,6 +37,7 @@ Parts are picked up automatically when you walk into them. The Scanner in the HU
 | `camera.js` | smoothed `lookAt` follow camera, `ortho` / `perspective` |
 | `gameplay.js` | game state, parts, rocks, collision, ship repair + escape sequence, drawing the world |
 | `ui.js` | HTML overlay and popups |
+| `collision.js` | bounding shapes for obstacles (oval / box footprints, straight / cone / dome profiles) and the tests the player runs against them |
 | `quest.js` | side quest: pickaxe, Arterium Mine, quest popup, shop, pet that follows you |
 | `items.js` | hierarchical models: pickaxe, ore crystals, alien pet, shop, cave hill, mine cart, lanterns, cloud platforms |
 
@@ -51,7 +52,7 @@ Parts are picked up automatically when you walk into them. The Scanner in the HU
 Advanced features already in, at a basic level:
 - **Hierarchical modeling**: astronaut (torso → head/arms/legs → boots) and ship (hull → wings/engine → flame) using `MatrixStack`
 - **Texture mapping**: procedural rock texture on the planet/rocks and a panel texture on the ship hull (`gl.texImage2D`)
-- Bonus: simple **collision detection** (bounding spheres on rocks and the ship) and **procedural content** (starfield, rock placement, textures)
+- Bonus: **collision detection** with bounding shapes matched to each drawn object (see *Controls & collision polish* below) and **procedural content** (starfield, rock placement, textures)
 
 ## Debugging
 Open the browser console: `whirlpool.game`, `whirlpool.player`, `whirlpool.camera` show live state.
@@ -122,6 +123,72 @@ How it works:
 How is works:
 - tracking time as soon as loading is complete and presented using html and css on the top right of the canvas, and once you escape the ongoing time recording stops and then it outputs how long it took for the user to escape, in seconds. 
 
+## Controls & collision polish (grader feedback: turning too sensitive, hitboxes off)
+
+**Turning:** top turn speed lowered from 2.6 to 1.7 rad/s, and it now eases in and out (`TURN_ACCEL` in `player.js`), so tapping A/D nudges you about 10 degrees instead of snapping. A **Turn speed** slider (0.8 - 2.6) in the controls panel changes it live.
+
+**Hitboxes** (`collision.js`): every obstacle is described in the same frame its draw code uses: a footprint (oval or rectangle, turned the same way as the mesh) plus a height profile (straight walls, cone, or dome). Sizes were measured from the draw code:
+
+| Object | Shape | Before |
+|---|---|---|
+| Rocks | oval dome, turned with the rock's `spin` | circle 1.0 x size, taller than drawn |
+| Ship | box along the hull, widens when the wings go on | circle 1.3 |
+| Volcano | cone 1.79 -> 0.87 | cone 1.7 -> 0.8 |
+| Planet 1 cave + entrance | domes 3.1 / 2.0 | cone; entrance added again every frame after the puzzle |
+| Temple / castle | square pyramids, 3.2 tall | temple a 2.5 tall cone, castle had none |
+| Vent pedestals | tapered boxes 0.45 tall (walk up onto them) | circle 1.0 |
+| Cave hill, shop, mine walls, cart | dome / box / turned domes / box | circles |
+
+**Standing and jumping:** you stand on an obstacle's real surface height where you are (a rock's top is round, not a flat disc at a guessed height). Things lower than 0.3 are stepped over, gentle slopes walked up, walls block. The body radius is 0.3 for bumping; feet reach 0.12 past a platform's edge so near-edge landings count. The temple-roof platform now sits on the pyramid's tip.
+
+**Collecting:** ship parts are picked up when you're within 0.95 of them along the ground and lower than 1.3 (touching the star), instead of a 3D distance that missed when you jumped next to them.
+
+
+## Secret ending: the Glorp Grotto (Planet 3)
+
+`secret.js`. About 10 units from where you land on Planet 3 there's a dark cave with eyes blinking in its doorway. **Walk into the doorway** to enter the cave room. It's pitch dark except for your helmet lamp and whatever crystal lamps are on, eyes blink all around the walls, and a "Zeep Glorp!" echoes from the dark the first time. Inside stand **4 switches** wired by glowing cables to **4 crystal lamps**. Each switch flips its own lamp and the lamps next to it (a "lights out" puzzle; the cables show the wiring). Two lamps start lit. Light all four (answer: switches 2, 3, 4). The glowing pad by the tunnel takes you back outside.
+
+The room is built on the far side of the mine's big sphere (same trick as the Arterium Mine), so it uses the normal walking, collision (`collision.js` shapes for the walls, lamps and switches) and camera code. The mine's own logic skips itself while you're in the room (`game.secret.inRoom`).
+
+Lighting the last lamp starts a cutscene (about 17 s; **E** skips it):
+1. Everything goes dark.
+2. Then the crystals flicker on one by one... the cave is **full of Glorps** (rows on rock ledges, plus the Elder Glorp in a top hat). They turn to look at you, hop, and chant; then a tractor beam lifts you up.
+3. Outside: a Glorp flying saucer (spinning hull, blinking rim lights, a Glorp pilot under a glass dome) beams you aboard and flies off.
+4. A **Secret Ending** screen with your time and *Play again*.
+
+How it's built:
+- A state machine on `game.secret.t` (seconds since solving) drives the shots, messages and fades.
+- `camera.js` accepts scripted shots (`target.eye` / `target.at`, forced perspective).
+- The cave interior is drawn on the far side of the mine's big sphere: the same trick as the Arterium Mine.
+- The Glorp crowd and the saucer are hierarchical models built with the matrix stack.
+- The beams and the glass dome use additive blending (`gl.blendFunc(gl.ONE, gl.ONE)`).
+- Lighting: the darkness-to-crystals reveal dims ambient light (`renderer.ambientScale`) and fades the light colors up (`renderer.setLightColor`).
+- The lamps also cast real light on the cave through the second point light. Fix: that light (`uLightPos2` / `uLightColor2`) was in the shader, but its uniform locations were never looked up, so it never turned on. Hunter's temple door glow and the mine headlamp now work too.
+
+## Title screen, opening cutscene and narrator
+
+`intro.js`. The game now opens on a **title screen** (the camera slowly orbits Planet 1 behind it): **PLAY**, *Narrator voice: ON/OFF*, *Play without intro* (Enter also plays). **PLAY** starts a ~22 s cutscene, with letterbox bars and subtitles. **Esc / E / Space** or the *Skip intro* button skips it.
+1. Your ship cruises toward the Whirlpool system (chase camera alongside it).
+2. Meteors streak past, one hits: fireball, red alarm, shaking. The **fuel cell, thruster core and wing panel** are torn off and tumble away toward the other planets.
+3. Trailing smoke, the ship spirals down; a camera on the ground watches it crash on Planet 1: dust burst, white flash, camera shake. It's now the wreck you play with.
+4. You jump out of the cockpit, and the camera glides into the normal game view. The timer starts then.
+
+The **narrator** is the browser's built-in text-to-speech (`speechSynthesis`, an English voice at a slightly lower pitch), one short line per shot, with matching subtitles. The ship flies along a quadratic **Bezier curve**; its frame is built from the curve's tangent (`frameAt`), and `drawShip` draws the same hierarchical ship model there (`game.intro.ship`), first intact with its engine flame, then without its parts. Meteors, the fireball and the engine fire use additive blending. R and *Play again* skip the title and intro.
+
+## Planet 2 puzzle: the Rune Dials
+
+`runes.js`. The temple door to Planet 3 is now **sealed** (dull stone, no glow) until you solve this.
+- Three stone **dials** stand against the temple's left wall, labelled I, II, III. Walk up and press **E** for a **close-up view**: an orthographic camera (`camera.js`: `target.ortho`) looks straight at the dials, so they read like a flat 2D panel. The three are drawn parallel (`frameAt` with the middle dial's up/facing) instead of leaning apart with the planet's curve. **Click** a dial (or press **↑ / E / Space**) to turn it to the next of six runes (Sun, Moon, Star, Wave, Spiral, Eye), **↓** turns it back, **← →** or **1–3** pick a dial, **Esc** / *Step away* leaves. Clicks are matched to dials by projecting each dial's center and rim to the screen every frame (`updateDialScreen` in `main.js`). The wheel spins about its own axis as it turns (`rotateZ` inside the dial's frame).
+- Three rune **tablets** are hidden around Planet 2. Walking up to tablet I tells you the rune for dial I, and so on. The dial prompt lists the runes you've found so far.
+- The answer is random each game, and no dial starts on its answer. Set all three to match and the runes blaze, the gems on top turn green, and the door starts glowing (its light in `main.js` too). Touch it to go to Planet 3.
+- The runes are drawn on 2D canvases and uploaded as textures. Touching the sealed door says what to do, and so does the travel banner near the temple.
+
+## Travel banners, ship parts and the temple door
+
+- **Travel banners** (`signs.js`, shown by `ui.js`): walk up to the volcano, a steam vent or the temple and a banner pops up at the top of the screen: "TO PLANET 2: climb the volcano and ride the geyser", "BACK TO PLANET 1: step on the steam vent", "TO PLANET 3: touch the glowing door of the temple". Each one shows within a set distance (along the ground) of that object, and it moves down below the message box when a message is showing.
+- **Ship parts** (`drawShipPart` in `items.js`): the three pickups are now real-looking hardware built from simple meshes instead of glowing stars: a fuel canister with a glowing fuel band, a thruster with cooling fins, a nozzle and a glowing core, and a swept wing panel with a glowing stripe. Each hovers, turns slowly and has a soft glow on the ground under it so it's still easy to spot.
+- **Temple door**: it now triggers within 2.1 of the door, measured along the ground. The old check was a 1.5 straight-line distance, and with the temple's hitbox you could only reach it from a narrow spot. A bot walking at the temple from 16 directions now triggers it from the whole front and right side, but not from the back.
+
 ## favicon icon
 - added to browser tab implemented using a simple line of html to make the tab browser look more polished
 
@@ -130,5 +197,4 @@ AI USAGE
 AI was used in the creation of the readme as well as comments.
 
 AI was used in bug fixing converting canvas click coordinates to normalized device coordinates, using camera to determine which tile is being selected when clicked to be much more accurate.
-
 AI was used in bug fixing the for loop for placing tiles on cave wall

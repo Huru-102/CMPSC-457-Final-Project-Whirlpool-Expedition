@@ -6,6 +6,8 @@ import { surfaceFrame, frameAt, tangentFor, material } from './renderer.js';
 import { setupQuest, updateQuest, drawQuest, closePopup, QUEST_KEEPOUT_B } from './quest.js';
 import { drawCloud, drawShipPart } from './items.js';
 import { makeTravelHint, currentTravelHint } from './signs.js';
+import { setupRunes, updateRunes, drawRunes, runeKeepOut, SEALED_MESSAGE, updateDialView, dialCamera } from './runes.js';
+import { setupIntro, updateIntro, introCamera, drawIntro } from './intro.js';
 import { makeObstacle } from './collision.js';
 import { setupSecret, updateSecret, updateSecretCutscene, secretCamera, drawSecret } from './secret.js';
 
@@ -102,7 +104,9 @@ const C_LANDING = normalize(add(C_TOWARD_B, mult(0.35, tangentFor(C_TOWARD_B))))
 const TRAVEL_HINTS = [
     makeTravelHint(A, VOLCANO.dir, 5.0, 'TO PLANET 2', 'Climb the volcano and ride the geyser'),
     makeTravelHint(B, VENT_DIR, 2.8, 'BACK TO PLANET 1', 'Step on the steam vent'),
-    makeTravelHint(B, TOWARD_C, 4.2, 'TO PLANET 3', 'Touch the glowing door of the temple'),
+    makeTravelHint(B, TOWARD_C, 4.2, 'TO PLANET 3', (g) => g.runes && g.runes.solved
+        ? 'Touch the glowing door of the temple'
+        : 'The door is sealed: set the 3 rune dials to match the rune tablets hidden on this planet'),
     makeTravelHint(C, TOWARD_A_FROM_C, 2.8, 'BACK TO PLANET 1', 'Step on the steam vent'),
 ];
 
@@ -228,6 +232,8 @@ export function createGame() {
         { dir: B_LANDING, dist: 2 }, { dir: VENT_DIR, dist: 2 },
         ...QUEST_KEEPOUT_B,                       // cave + pickaxe (quest.js)
         ...parts.filter(p => p.planet === 1).map(p => ({ dir: p.dir, dist: 2 })),
+        { dir: TOWARD_C, dist: 4.6 },             // temple + rune dials (runes.js)
+        ...runeKeepOut().map(dir => ({ dir, dist: 1.6 })),   // rune tablets
     ];
     const rocks = [...makeRocks(A, 18, keepA, 457), ...makeRocks(B, 12, keepB, 458)];   // planets 25% bigger -> a few more rocks
 
@@ -280,7 +286,13 @@ export function createGame() {
     };
     setupQuest(game, PLANETS);      // pickaxe, mine, shop, pet (quest.js)
     setupSecret(game, PLANETS);     // Planet 3 switch puzzle + secret ending (secret.js)
+    setupRunes(game, PLANETS, obstacles[1].find(o => o.name === 'temple'));   // Planet 2 rune dials (runes.js)
     return game;
+}
+
+// Title screen + opening cutscene (intro.js). main.js calls this once, when the page loads.
+export function beginTitle(game) {
+    setupIntro(game, { A, B, C, shipDir: SHIP_DIR, shipFwd: SHIP_FWD, landingDir: A_LANDING, awayDir: TO_SPAWN });
 }
 
 // obstacles + platforms for the planet the player is on
@@ -507,6 +519,7 @@ export function updateGame(game, player, dt, input) {
         if (s) geyserPuff(game, A, s.dir, s.top - 0.1, 0.5);
     }
 
+    if (game.phase === 'title' || game.phase === 'intro') { updateIntro(game, player, dt, input); return; }   // intro.js
     if (game.phase !== "won" && game.phase !== 'secret' && game.phase !== 'secretWon') game.totalTime += dt; // while game still going time being tracked
     if (game.phase === 'explore') {
         const planet = player.planet;
@@ -594,7 +607,9 @@ export function updateGame(game, player, dt, input) {
             // only worked from a narrow spot. h < 1 so landing on the roof doesn't send you straight back.
             const doorDir = normalize(subtract(doorPos, B.center));
             if (player.h < 1.0 && arc(player.up, doorDir, B.radius) < 2.1) {
-                transportToTempleRoof(game, player);
+                // sealed until the rune dials are solved (runes.js)
+                if (game.runes.solved) transportToTempleRoof(game, player);
+                else if (game.messageTime <= 0) say(game, SEALED_MESSAGE, 4);
             }
         }
 
@@ -605,12 +620,15 @@ export function updateGame(game, player, dt, input) {
         }
 
         // banner at the top when you're near a way to another planet (shown by ui.js)
-        game.travelHint = currentTravelHint(TRAVEL_HINTS, player);
+        const hint = currentTravelHint(TRAVEL_HINTS, player);
+        game.travelHint = hint && { title: hint.title, detail: typeof hint.detail === 'function' ? hint.detail(game) : hint.detail };
 
         // side quest: pickaxe, mine, shop, pet (may use up the E press)
         updateQuest(game, player, dt, input);
         // Planet 3 secret: switches + lamps in front of the Glorp Grotto (secret.js)
         updateSecret(game, player, dt, input);
+        // Planet 2 puzzle: rune dials that unlock the temple door (runes.js)
+        updateRunes(game, player, dt, input);
 
         if (input.interact && game.phase === 'explore') {
             if (!game.nearShip) {
@@ -658,6 +676,8 @@ export function updateGame(game, player, dt, input) {
             startFlight(game, player, C, C_LANDING, 2.5);
 
         }
+    } else if (game.phase === 'dials') {
+        updateDialView(game, player, dt, input);             // close-up of the Planet 2 rune dials (runes.js)
     } else if (game.phase === 'secret' || game.phase === 'secretWon') {
         updateSecretCutscene(game, player, dt, input);      // secret ending cutscene (secret.js)
     } else if (game.phase === 'flight') {
@@ -694,8 +714,12 @@ export function updateGame(game, player, dt, input) {
 
 // what the camera should follow
 export function cameraTarget(game, player) {
+    const introShot = introCamera(game, player);            // title screen orbit + opening cutscene (intro.js)
+    if (introShot) return introShot;
     const secretShot = secretCamera(game, player);          // scripted shots during the secret ending
     if (secretShot) return secretShot;
+    const dialShot = dialCamera(game);                       // straight-on close-up of the rune dials
+    if (dialShot) return dialShot;
     if (game.phase === 'flight') {
         const up = vec3(0, 1, 0);
         const d = subtract(game.flight.p2, game.flight.p0);
@@ -798,6 +822,8 @@ export function drawWorld(renderer, meshes, textures, stack, game, time, planetM
     drawCastle(renderer, meshes, textures, stack, time, game) ;
     drawQuest(renderer, meshes, textures, stack, game, time);   // cave, pickaxe, mine, shop, pet
     drawSecret(renderer, meshes, textures, stack, game, time);  // Glorp Grotto + secret ending (secret.js)
+    drawRunes(renderer, meshes, textures, stack, game, time);   // Planet 2 rune dials + tablets (runes.js)
+    drawIntro(renderer, meshes, textures, stack, game, time);   // meteors, flying parts, smoke, dust (intro.js)
 
     // steam puffs: grow and shrink over their life
     for (const p of game.puffs) {
@@ -1128,7 +1154,11 @@ function drawBuildingPyramid(renderer, meshes, textures, stack, time, game) {
         stack.mul(rotateY(90))
         stack.mul(translate(-.79, 0, -0.1));
         stack.mul(scale(pyramidXSizeConstant/2, pyramidYSizeConstant/2, pyramidZSizeConstant/2));
-        renderer.draw(meshes.buildingPyramid, stack.top, material({ diffuse: [1, 1, 0], emissive: [1, 1, 0]}));
+        // the door only glows once the rune dials are solved (runes.js); until then it's dull sealed stone
+        const doorOpen = game.runes && game.runes.solved;
+        renderer.draw(meshes.buildingPyramid, stack.top, doorOpen
+            ? material({ diffuse: [1, 1, 0], emissive: [1, 1, 0]})
+            : material({ diffuse: [0.42, 0.36, 0.3], emissive: [0.08, 0.04, 0.02] }));
         let doorWorldPos = mult(stack.top, vec4(0, 0, 0.5, 1)); 
         
         game.doorLightPos = [doorWorldPos[0], doorWorldPos[1], doorWorldPos[2]];
@@ -1162,9 +1192,13 @@ function drawCastle(renderer, meshes, textures, stack, time, game) {    //Depend
 
 function drawShip(renderer, meshes, textures, stack, game, time) {
     const R = A.radius;
-    const repaired = game.installed / game.parts.length;
-    const crashTilt = 1 - repaired;
-    const has = (id) => game.parts.find(p => p.id === id).installed;
+    // opening cutscene (intro.js): before the crash there's no wreck; the ship is flying, in one piece,
+    // at the frame intro.js gives (IS.frame), then loses its parts when the meteor hits
+    const IS = game.intro && (game.phase === 'intro' || game.phase === 'title') ? game.intro.ship : null;
+    if (!IS && game.intro && game.intro.hideWreck && (game.phase === 'intro' || game.phase === 'title')) return;
+    const repaired = IS ? IS.condition : game.installed / game.parts.length;
+    const crashTilt = IS ? 0 : 1 - repaired;
+    const has = (id) => IS ? IS.has[id] : game.parts.find(p => p.id === id).installed;
 
     // hull color goes from scorched red-brown to clean gray as it gets repaired
     const hullColor = [0.6 + 0.25 * repaired, 0.35 + 0.5 * repaired, 0.3 + 0.55 * repaired];
@@ -1174,7 +1208,7 @@ function drawShip(renderer, meshes, textures, stack, game, time) {
     if ((game.phase === 'escaping' || game.phase === 'won') && game.escapeTime < 1.2) shake = 0.05 * Math.sin(time * 80);
 
     // root: the ship body frame
-    stack.load(surfaceFrame(SHIP_DIR, SHIP_FWD, R + game.shipLift, A.center));
+    stack.load(IS ? IS.frame : surfaceFrame(SHIP_DIR, SHIP_FWD, R + game.shipLift, A.center));
     stack.mul(translate(shake, 0.45, 0));
     stack.mul(rotateZ(14 * crashTilt));
     stack.mul(rotateX(-8 * crashTilt));
@@ -1233,7 +1267,7 @@ function drawShip(renderer, meshes, textures, stack, game, time) {
         stack.pop();
         if (has('engine')) {
             const launching = game.phase === 'escaping' || game.phase === 'won';
-            const flame = launching ? 0.7 + 0.3 * Math.sin(time * 40) : 0.25;
+            const flame = IS ? IS.flame : launching ? 0.7 + 0.3 * Math.sin(time * 40) : 0.25;
             stack.mul(translate(0, 0, -0.3 - flame * 0.3));
             stack.mul(scale(0.35, 0.3, 0.2 + flame * 0.6));
             renderer.draw(meshes.sphere, stack.top, material({ diffuse: [1, 0.6, 0.2], emissive: [1.0 * flame, 0.5 * flame, 0.1] }));
