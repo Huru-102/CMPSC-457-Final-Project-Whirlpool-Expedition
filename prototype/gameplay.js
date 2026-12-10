@@ -14,9 +14,9 @@ import { setupSecret, updateSecret, updateSecretCutscene, secretCamera, drawSecr
 // ---------------- planets ----------------
 export const PLANETS = [
     // texRotX: rotates the planet mesh so the texture's pole "pinch" isn't where the player walks first
-    { id: 0, name: 'Planet 1', center: vec3(0, 0, 0),     radius: 7.5, texture: 'planet',  tint: [0.75, 0.62, 0.8], texScale: [6, 3],   texRotX: 90 },
-    { id: 1, name: 'Planet 2',  center: vec3(26, 7, -14),  radius: 5.6, texture: 'planet2', tint: [0.45, 0.8, 0.72], texScale: [5, 2.5], texRotX: 0 },
-    { id: 2, name: 'Planet 3',  center: vec3(-12, 30, -122),  radius: 9.4, texture: 'planet3', tint: [0.95, 0.5, 0.62], texScale: [5, 2.5], texRotX: 45 },
+    { id: 0, name: 'Planet 1', center: vec3(0, 0, 0),     radius: 7.5, texture: 'planet',  tint: [0.75, 0.62, 0.8],   texRotX: 90 },
+    { id: 1, name: 'Planet 2',  center: vec3(26, 7, -14),  radius: 5.6, texture: 'planet2', tint: [0.45, 0.8, 0.72], texRotX: 0 },
+    { id: 2, name: 'Planet 3',  center: vec3(-12, 30, -122),  radius: 9.4, texture: 'planet3', tint: [0.95, 0.5, 0.62], texRotX: 45 },
     // The Arterium Mine (cave interior, see quest.js): a huge, far-away sphere so its floor is almost flat
     // and the normal walking code works inside it. `interior` = no starfield, cave lighting (main.js).
     { id: 3, name: 'Arterium Mine', center: vec3(0, -500, 0), radius: 40, texture: 'mine', tint: [0.36, 0.27, 0.28], texScale: [40, 20], texRotX: 90, interior: true },
