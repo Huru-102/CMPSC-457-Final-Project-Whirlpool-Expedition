@@ -601,7 +601,7 @@ export function updateGame(game, player, dt, input) {
         if (on && on.kind === 'summit') {
             game.phase = 'geyser';
             game.geyserTime = 0;
-            say(game, 'The temple whirrs to life', 2);
+            say(game, 'The volcano rumbles... the geyser erupts!', 2);
         }
 
         // stepped on the return vent on planet B -> fly back to the ship
@@ -1072,8 +1072,18 @@ function drawVolcano(renderer, meshes, textures, stack, game, time) {
         }
         stack.load(surfaceFrame(p.dir, tangentFor(p.dir), pl.radius + p.top - 0.12, pl.center));
         if (p.kind === 'summit') {
-            stack.mul(scale(2 * p.size * 0.9, 0.24, 2 * p.size * 0.9));
-            renderer.draw(meshes.cube, stack.top, material({ diffuse: [0.25, 0.2, 0.2], texture: textures.rock, emissive: [0.35 * glow, 0.1 * glow, 0] }));
+            // round crust over the crater (matches the volcano's round top and the round standing area):
+            // a short cylinder for the rim, and a flattened sphere as its lid
+            const r = p.size * 0.9;
+            const crust = material({ diffuse: [0.25, 0.2, 0.2], texture: textures.rock, emissive: [0.35 * glow, 0.1 * glow, 0] });
+            stack.push();
+                stack.mul(translate(0, -0.12, 0));
+                stack.mul(scale(r, 0.24, r));
+                renderer.draw(meshes.cylinder, stack.top, crust);
+            stack.pop();
+            stack.mul(translate(0, 0.12, 0));
+            stack.mul(scale(r, 0.04, r));
+            renderer.draw(meshes.sphere, stack.top, crust);
         } else {
             const t = p.index / 4;
             stack.mul(rotateY(p.index * 25));
