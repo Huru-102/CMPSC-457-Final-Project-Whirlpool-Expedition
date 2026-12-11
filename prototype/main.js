@@ -33,7 +33,8 @@ const TEXTURE_FILES = {
     TempleWall: 'textures/Temple_Wall_repeat.png',
     CastleWall: 'textures/FinalCastle_texture.png',
     cloud: 'textures/Cloud_texture.png',
-    sky: 'textures/purple_galaxy.jpg',     // the space photo on the inside of the sky sphere (drawSky)
+    //sky: 'textures/purple_galaxy.jpg',  alternative
+    sky: 'textures/Galaxy_background.png'   // the space photo on the inside of the sky sphere (drawSky)
 };
 
 function textureFor(name, makeGenerated) {
