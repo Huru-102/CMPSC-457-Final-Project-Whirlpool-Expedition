@@ -5,9 +5,16 @@ A 3D puzzle-adventure game in WebGL 2: walk around three small planets, collect 
 
 ## Github Link: https://github.com/Huru-102/CMPSC-457-Final-Project-Whirlpool-Expedition
 ## How to run
-ES modules don't load from `file://`, so serve the **repo root** with a local server and open `prototype/index.html`:
-- VS Code: right-click `prototype/index.html` → *Open with Live Server*, or
-- `python -m http.server 8000`  or  `python -m http.server` in the repo root → http://localhost:8000/prototype/index.html
+ES modules don't load from `file://`, so serve the project root with a local server and open `prototype/index.html`:
+
+```bash
+cd CMPSC-457-Final-Project-Whirlpool-Expedition
+python -m http.server 8001
+```
+
+Then open [http://127.0.0.1:8001/prototype/index.html](http://127.0.0.1:8001/prototype/index.html).
+
+Alternatively, use VS Code's **Live Server** extension and right-click `prototype/index.html` → **Open with Live Server**.
 
 It uses the shared `../initShaders.js.download` and `../MVnew.js.download` from the repo root.
 
