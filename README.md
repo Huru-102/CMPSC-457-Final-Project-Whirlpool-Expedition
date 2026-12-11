@@ -1,6 +1,6 @@
 # Whirlpool Expedition
 
-A 3D puzzle-adventure game in WebGL 2: walk around small planets, collect 3 ship parts, climb a volcano and ride its geyser between planets, mine Arterium ore for an alien pet, repair the crashed ship and escape.
+A 3D puzzle-adventure game in WebGL 2: walk around three small planets, collect 3 ship parts, climb a volcano and ride its geyser between planets, solve a pipe puzzle, a rune-dial puzzle and a secret lamp puzzle, mine Arterium ore for an alien pet, repair the crashed ship and escape. Your best times go on a speedrun leaderboard.
 
 ## How to run
 ES modules don't load from `file://`, so serve the **repo root** with a local server and open `prototype/index.html`:
@@ -23,6 +23,7 @@ It uses the shared `../initShaders.js.download` and `../MVnew.js.download` from 
 | V or *View* button | switch between the follow camera and the 2nd-person **front view** (camera in front of the astronaut, looking back at it) |
 | Mouse wheel or Zoom slider | zoom |
 | R or *Reset* button | restart |
+| **Settings** button (bottom left) | show / hide this controls panel |
 
 Parts are picked up automatically when you walk into them. The Scanner in the HUD shows the distance to the nearest part.
 
@@ -39,7 +40,12 @@ Parts are picked up automatically when you walk into them. The Scanner in the HU
 | `ui.js` | HTML overlay and popups |
 | `collision.js` | bounding shapes for obstacles (oval / box footprints, straight / cone / dome profiles) and the tests the player runs against them |
 | `quest.js` | side quest: pickaxe, Arterium Mine, quest popup, shop, pet that follows you |
-| `items.js` | hierarchical models: pickaxe, ore crystals, alien pet, shop, cave hill, mine cart, lanterns, cloud platforms |
+| `items.js` | hierarchical models: pickaxe, ore crystals, alien pet, shop, cave hill, mine cart, lanterns, cloud platforms, ship parts |
+| `intro.js` | title screen, opening cutscene (meteor strike + crash), narrator voice, siren and crash sounds |
+| `runes.js` | Planet 2 rune-dial puzzle and rune tablets |
+| `secret.js` | Planet 3 Glorp Grotto: lamp puzzle, secret-ending cutscene, "Zeep Glorp" sound |
+| `signs.js` | travel banners ("TO PLANET 2 ...") near each way to another planet |
+| `leaderboard.js` | speedrun leaderboard: top 10 times per ending, saved in the browser |
 
 ## Where each requirement shows up
 1. **Own 3D vertex data**: `geometry.js` (sphere, cube, star, starfield)
@@ -51,7 +57,7 @@ Parts are picked up automatically when you walk into them. The Scanner in the HU
 
 Advanced features already in, at a basic level:
 - **Hierarchical modeling**: astronaut (torso → head/arms/legs → boots) and ship (hull → wings/engine → flame) using `MatrixStack`
-- **Texture mapping**: procedural rock texture on the planet/rocks and a panel texture on the ship hull (`gl.texImage2D`)
+- **Texture mapping**: image textures wrapped around the planets, the sun and the 3D sky sphere (u, v from longitude and latitude), plus canvas-generated textures (rock, hull panels, shop sign, runes) uploaded with `gl.texImage2D`
 - Bonus: **collision detection** with bounding shapes matched to each drawn object (see *Controls & collision polish* below) and **procedural content** (starfield, rock placement, textures)
 
 ## Debugging
@@ -71,8 +77,9 @@ Notes:
 - The material's `diffuse` color multiplies the texture: use `[1, 1, 1]` to show an image in its true colors.
 
 ## Two planets + volcano parkour
-- **planet 1** (purple, where you crash) has the ship, two parts, and a **volcano**.
-- **planet 2** (teal, floating nearby) has the third part (Thruster Core).
+- **Planet 1** (green, where you crash) has the ship, the cave with the pipe puzzle, and a **volcano**.
+- **Planet 2** ( purple and teal) has the rune temple, the Arterium Mine and a ship part.
+- **Planet 3** (red) has the castle portal, the Alien Pets shop and the hidden Glorp Grotto.
 - To get to Kelpra: jump (**Space**) up the 5 floating platforms that spiral around the volcano (blue → orange as they get higher), then jump onto the glowing crust at the top. The geyser erupts and launches you along a curved path to Kelpra.
 - To get back: step into the glowing **steam vent** on Kelpra (near where you land). It drops you right next to the ship.
 
@@ -146,13 +153,14 @@ How is works:
 
 ## Secret ending: the Glorp Grotto (Planet 3)
 
-`secret.js`. About 10 units from where you land on Planet 3 there's a dark cave with eyes blinking in its doorway. **Walk into the doorway** to enter the cave room. It's pitch dark except for your helmet lamp and whatever crystal lamps are on, eyes blink all around the walls, and a "Zeep Glorp!" echoes from the dark the first time. Inside stand **4 switches** wired by glowing cables to **4 crystal lamps**. Each switch flips its own lamp and the lamps next to it (a "lights out" puzzle; the cables show the wiring). Two lamps start lit. Light all four (answer: switches 2, 3, 4). The glowing pad by the tunnel takes you back outside.
+`secret.js`. About 10 units from where you land on Planet 3 there's a dark cave with eyes blinking in its doorway. **Walk into the doorway** to enter the cave room. It's pitch dark except for your helmet lamp and whatever crystal lamps are on, eyes blink all around the walls. Inside stand **4 switches** wired by glowing cables to **4 crystal lamps**. Each switch flips its own lamp and the lamps next to it (a "lights out" puzzle; the cables show the wiring). Two lamps start lit. Light all four (answer: switches 2, 3, 4). The glowing pad by the tunnel takes you back outside.
 
 The room is built on the far side of the mine's big sphere (same trick as the Arterium Mine), so it uses the normal walking, collision (`collision.js` shapes for the walls, lamps and switches) and camera code. The mine's own logic skips itself while you're in the room (`game.secret.inRoom`).
 
 Lighting the last lamp starts a cutscene (about 17 s; **E** skips it):
 1. Everything goes dark.
 2. Then the crystals flicker on one by one... the cave is **full of Glorps** (rows on rock ledges, plus the Elder Glorp in a top hat). They turn to look at you, hop, and chant; then a tractor beam lifts you up.
+   A "Zeep Glorp!" sound loops the whole time you're inside the cave and fades out as the shot cuts outside. It only plays after the puzzle is solved.
 3. Outside: a Glorp flying saucer (spinning hull, blinking rim lights, a Glorp pilot under a glass dome) beams you aboard and flies off.
 4. A **Secret Ending** screen with your time and *Play again*.
 
@@ -167,7 +175,7 @@ How it's built:
 
 ## Title screen, opening cutscene and narrator
 
-`intro.js`. The game now opens on a **title screen** (the camera slowly orbits Planet 1 behind it): **PLAY**, *Narrator voice: ON/OFF*, *Play without intro* (Enter also plays). **PLAY** starts a ~22 s cutscene, with letterbox bars and subtitles. **Esc / E / Space** or the *Skip intro* button skips it.
+`intro.js`. The game now opens on a **title screen** (the camera slowly orbits Planet 1 behind it): **PLAY**, *Narrator voice: ON/OFF*, *Play without intro* (Enter also plays). A **Leaderboard** button shows the fastest times (see *Speedrun leaderboard*). **PLAY** starts a ~22 s cutscene, with letterbox bars and subtitles. **Esc / E / Space** or the *Skip intro* button skips it.
 1. Your ship cruises toward the Whirlpool system (chase camera alongside it).
 2. Meteors streak past, one hits: fireball, red alarm, shaking. The **fuel cell, thruster core and wing panel** are torn off and tumble away toward the other planets.
 3. Trailing smoke, the ship spirals down; a camera on the ground watches it crash on Planet 1: dust burst, white flash, camera shake. It's now the wreck you play with.
@@ -188,6 +196,39 @@ The **narrator** is the browser's built-in text-to-speech (`speechSynthesis`, an
 - **Travel banners** (`signs.js`, shown by `ui.js`): walk up to the volcano, a steam vent or the temple and a banner pops up at the top of the screen: "TO PLANET 2: climb the volcano and ride the geyser", "BACK TO PLANET 1: step on the steam vent", "TO PLANET 3: touch the glowing door of the temple". Each one shows within a set distance (along the ground) of that object, and it moves down below the message box when a message is showing.
 - **Ship parts** (`drawShipPart` in `items.js`): the three pickups are now real-looking hardware built from simple meshes instead of glowing stars: a fuel canister with a glowing fuel band, a thruster with cooling fins, a nozzle and a glowing core, and a swept wing panel with a glowing stripe. Each hovers, turns slowly and has a soft glow on the ground under it so it's still easy to spot.
 - **Temple door**: it now triggers within 2.1 of the door, measured along the ground. The old check was a 1.5 straight-line distance, and with the temple's hitbox you could only reach it from a narrow spot. A bot walking at the temple from 16 directions now triggers it from the whole front and right side, but not from the back.
+
+## Settings button
+- The controls panel is hidden by default. The **Settings** button in the bottom-left corner shows and hides it (`ui.js`). The button gives the keyboard back to the game after a click, so Space still jumps.
+
+## Planet 3 temple portal back to Planet 2
+- The castle (temple) on Planet 3 has a glowing portal door. Walk into it and you fly back to Planet 2 along the same kind of Bezier arc the vents use (phase `portalToB` in `gameplay.js`). Only the door wall triggers it, not the other sides. A travel banner near it says "BACK TO PLANET 2".
+
+## 3D sky sphere
+The background used to be a flat image behind the canvas, so it didn't move when the camera turned. Now it's part of the 3D scene (`drawSky` in `main.js`):
+- The galaxy image is mapped onto the inside of a huge sphere (radius 400) drawn around the camera, with star points in front of it.
+- **Rotation-only view matrix:** the sky uses a copy of the camera's view matrix with the translation removed, so it turns with the camera but you can never get closer to it, like real stars. It has its own perspective projection, so it works with both the ortho and perspective game cameras.
+- It's drawn first with depth writes off, then the depth buffer is cleared, so the game world always draws in front of it.
+- `material({ unlit: true })` turns lighting off for it (`uUnlit` in the shader), so the image shows as it is. It fades to dark near the poles, where an image wrapped on a sphere pinches into streaks, and uses mirrored-repeat wrapping to hide the seam.
+- Indoors (the mine and the Glorp room) there's no sky.
+- The image is `sky` in `TEXTURE_FILES` (`main.js`). File names are case-sensitive on GitHub Pages, Mac and Linux: the path must match the file exactly (`Galaxy_Background.png`).
+
+## Textured sun
+- The sun is texture-mapped with a solar surface image (`textures/sun.png`), pixelated (96x48 blocks, 48 colors) and recolored orange to yellow to match the game's low-poly look. It turns slowly on its axis.
+- The light sits at the sun's center, so its surface gets no diffuse light. It gets its color from a full-strength ambient term times the texture, plus a small emissive glow. The sun is still the main point light for everything else.
+
+## Volcano summit
+- The crust on top of the volcano is now round (a short cylinder with a flattened-sphere lid) instead of a square slab, matching the volcano's round top and the round area you stand on. Reaching it says "The volcano rumbles... the geyser erupts!"
+
+## Speedrun leaderboard
+`leaderboard.js`. Two boards: **Fastest escapes** (the normal ending) and **Fastest secret endings** (the Glorp ending).
+- The time is the in-game stopwatch (`game.totalTime`), which starts when you get control after the intro and stops when the run ends.
+- At the end of a run, the win screen shows your time. If it makes the top 10, type a name and press Enter or *Save*; the board then shows with your row highlighted ("You're #3"). The title screen's **Leaderboard** button shows both boards.
+- Times are saved in the browser's `localStorage`, so each browser has its own board (a shared online board would need a server). Names are escaped before they're shown, and typing a name doesn't trigger game keys (R doesn't reset).
+
+## Cleanup and optimization
+- Removed unused code (an old starfield helper, unused constants and functions, leftover uniforms) and fixed the fade screen in the secret ending.
+- The mine is only drawn when you're inside it (`game.viewPlanet`), which cut draw calls per frame from about 389 to about 267.
+- Unused image files are listed for manual deletion instead of deleted automatically.
 
 ## favicon icon
 - added to browser tab implemented using a simple line of html to make the tab browser look more polished
@@ -218,6 +259,7 @@ I used AI to help write the README:
 First version: the week of November 16, 2026 
 Updated: November 30, 2026
 Updated: December 7, 2026
+Updated: December 10, 2026
 
 Diagram
 I used AI to make a diagram of our game on December 5, 2026. This is in our final report.
