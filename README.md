@@ -2,10 +2,12 @@
 
 A 3D puzzle-adventure game in WebGL 2: walk around three small planets, collect 3 ship parts, climb a volcano and ride its geyser between planets, solve a pipe puzzle, a rune-dial puzzle and a secret lamp puzzle, mine Arterium ore for an alien pet, repair the crashed ship and escape. Your best times go on a speedrun leaderboard.
 
+
+## Github Link: https://github.com/Huru-102/CMPSC-457-Final-Project-Whirlpool-Expedition
 ## How to run
 ES modules don't load from `file://`, so serve the **repo root** with a local server and open `prototype/index.html`:
 - VS Code: right-click `prototype/index.html` → *Open with Live Server*, or
-- `python -m http.server` in the repo root → http://localhost:8000/prototype/index.html
+- `python -m http.server 8000`  or  `python -m http.server` in the repo root → http://localhost:8000/prototype/index.html
 
 It uses the shared `../initShaders.js.download` and `../MVnew.js.download` from the repo root.
 
